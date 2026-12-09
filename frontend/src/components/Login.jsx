@@ -1,23 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useAuth } from '../AuthContext';
-import { LogIn, Lock, User, ShieldCheck, Award, GraduationCap, CheckCircle2, Sparkles, Eye, EyeOff } from 'lucide-react';
-
-const slides = [
-  {
-    image: '/ngp_campus1.png',
-    badge: 'State-of-the-Art Infrastructure',
-    title: 'Dr. NGP Institute of Technology',
-    subtitle: 'Autonomous Institution | Approved by AICTE, Affiliated to Anna University',
-    highlight: 'Empowering Future Engineers & Innovators in Coimbatore'
-  },
-  {
-    image: '/ngp_campus2.png',
-    badge: 'Advanced Academic Excellence',
-    title: 'Smart ERP & Learning Hub',
-    subtitle: 'Real-time Attendance, Analytics & Campus Administration',
-    highlight: 'Fostering Academic Discipline with Seamless Digital Tracking'
-  }
-];
+import {
+  LogIn, Lock, User, ShieldCheck, GraduationCap,
+  CheckCircle2, Sparkles, Eye, EyeOff
+} from 'lucide-react';
 
 const Login = () => {
   const { login } = useAuth();
@@ -26,16 +12,6 @@ const Login = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [activeSlideIndex, setActiveSlideIndex] = useState(0);
-  const [imgError, setImgError] = useState(false);
-
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setActiveSlideIndex((prev) => (prev + 1) % slides.length);
-      setImgError(false);
-    }, 5000);
-    return () => clearInterval(interval);
-  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -54,253 +30,227 @@ const Login = () => {
     }
   };
 
-  const currentSlide = slides[activeSlideIndex] || slides[0];
-
   return (
-    <div className="login-split-wrapper">
-      {/* LEFT COLUMN: Premium Institutional Ambient Panel */}
-      <div className="login-showcase-panel">
-        {!imgError && currentSlide.image ? (
-          <img 
-            key={activeSlideIndex}
-            src={currentSlide.image} 
-            alt="Dr. NGP IT Campus" 
-            className="login-slide-media"
-            onError={() => setImgError(true)}
-          />
-        ) : (
-          <div style={{
-            position: 'absolute',
-            top: 0,
-            left: 0,
-            width: '100%',
-            height: '100%',
-            background: 'radial-gradient(circle at 20% 20%, #312E81 0%, #1E1B4B 40%, #0F172A 100%)'
-          }} />
-        )}
+    <div
+      style={{
+        minHeight: '100vh',
+        width: '100vw',
+        position: 'fixed',
+        inset: 0,
+        zIndex: 9999,
+        overflowY: 'auto',
+        backgroundColor: '#F8FAFC',
+        backgroundImage: 'radial-gradient(rgba(203, 213, 225, 0.24) 1px, transparent 1px)',
+        backgroundSize: '24px 24px',
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'space-between',
+        padding: '20px 24px',
+      }}
+    >
+      {/* Ambient Floating Pastel & Indigo Mesh Orbs */}
+      <div
+        style={{
+          position: 'fixed',
+          top: '-12%',
+          left: '-6%',
+          width: '460px',
+          height: '460px',
+          borderRadius: '50%',
+          background: 'radial-gradient(circle, rgba(254, 249, 238, 0.95) 0%, rgba(79, 70, 229, 0.14) 45%, transparent 72%)',
+          filter: 'blur(70px)',
+          animation: 'loginOrbFloat 9s ease-in-out infinite',
+          pointerEvents: 'none',
+        }}
+      />
+      <div
+        style={{
+          position: 'fixed',
+          top: '-8%',
+          right: '-8%',
+          width: '500px',
+          height: '500px',
+          borderRadius: '50%',
+          background: 'radial-gradient(circle, rgba(239, 246, 255, 0.95) 0%, rgba(2, 132, 199, 0.14) 45%, transparent 72%)',
+          filter: 'blur(75px)',
+          animation: 'loginOrbFloat 11s ease-in-out infinite reverse',
+          pointerEvents: 'none',
+        }}
+      />
+      <div
+        style={{
+          position: 'fixed',
+          bottom: '-15%',
+          left: '30%',
+          width: '520px',
+          height: '520px',
+          borderRadius: '50%',
+          background: 'radial-gradient(circle, rgba(245, 243, 255, 0.95) 0%, rgba(124, 58, 237, 0.12) 45%, transparent 72%)',
+          filter: 'blur(80px)',
+          animation: 'loginOrbFloat 13s ease-in-out infinite',
+          pointerEvents: 'none',
+        }}
+      />
 
-        {/* Ambient Dark Mesh Overlay */}
-        <div style={{
-          position: 'absolute',
-          top: 0,
-          left: 0,
+      {/* Top Floating Glass Capsule Header */}
+      <header
+        className="login-stagger-1"
+        style={{
+          position: 'relative',
+          zIndex: 2,
+          maxWidth: '1040px',
           width: '100%',
-          height: '100%',
-          background: 'linear-gradient(180deg, rgba(15, 23, 42, 0.85) 0%, rgba(15, 23, 42, 0.75) 40%, rgba(15, 23, 42, 0.96) 100%)',
-          zIndex: 1
-        }} />
-
-        {/* Header Branding */}
-        <div style={{ position: 'relative', zIndex: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <div style={{
-              width: '42px',
-              height: '42px',
+          margin: '0 auto',
+          padding: '12px 22px',
+          borderRadius: '9999px',
+          backgroundColor: 'rgba(255, 255, 255, 0.85)',
+          backdropFilter: 'blur(18px) saturate(180%)',
+          WebkitBackdropFilter: 'blur(18px) saturate(180%)',
+          border: '1px solid rgba(15, 23, 42, 0.06)',
+          borderTop: '1px solid #FFFFFF',
+          boxShadow: '0 12px 32px -8px rgba(15, 23, 42, 0.06), 0 4px 10px -2px rgba(15, 23, 42, 0.03)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: '12px',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div
+            style={{
+              width: '40px',
+              height: '40px',
               borderRadius: '12px',
-              background: 'linear-gradient(135deg, #F59E0B 0%, #D97706 100%)',
-              color: '#0F172A',
+              background: 'linear-gradient(135deg, #4F46E5 0%, #7C3AED 100%)',
+              color: '#FFFFFF',
               fontWeight: '900',
-              fontSize: '18px',
+              fontSize: '14px',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              boxShadow: '0 4px 16px rgba(245, 158, 11, 0.35)'
-            }}>
-              NGP
+              boxShadow: '0 6px 16px -4px rgba(79, 70, 229, 0.35)',
+              letterSpacing: '-0.03em',
+            }}
+          >
+            NGP
+          </div>
+          <div>
+            <div style={{ fontSize: '15px', fontWeight: '800', color: '#0F172A', letterSpacing: '-0.02em', lineHeight: '1.2' }}>
+              Dr. NGP Institute of Technology
             </div>
-            <div>
-              <div style={{ fontSize: '18px', fontWeight: '800', color: '#FFFFFF', letterSpacing: '-0.02em', lineHeight: '1.2' }}>Dr. NGP IT</div>
-              <div style={{ fontSize: '10px', color: '#FCD34D', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Autonomous ERP</div>
+            <div style={{ fontSize: '11px', color: '#64748B', fontWeight: '600' }}>
+              Autonomous Campus Attendance & ERP
             </div>
           </div>
+        </div>
 
-          <span style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '6px',
-            padding: '5px 12px',
-            backgroundColor: 'rgba(255, 255, 255, 0.1)',
-            backdropFilter: 'blur(12px)',
-            borderRadius: 'var(--radius-pill)',
-            border: '1px solid rgba(255, 255, 255, 0.18)',
-            fontSize: '11px',
-            fontWeight: '700',
-            color: '#FDE68A'
-          }}>
-            <Award size={13} style={{ color: '#F59E0B' }} />
-            {currentSlide.badge}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '14px', fontSize: '12px', color: '#64748B', fontWeight: '600' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+            <CheckCircle2 size={14} style={{ color: '#059669' }} />
+            AICTE Approved
+          </span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+            <GraduationCap size={14} style={{ color: '#4F46E5' }} />
+            Anna Univ Affiliated
           </span>
         </div>
+      </header>
 
-        {/* Center Showcase Details */}
-        <div style={{ position: 'relative', zIndex: 2, maxWidth: '480px', margin: 'auto 0', padding: '16px 0' }}>
-          <div key={`content-${activeSlideIndex}`} className="animated-tab-content">
-            <h1 style={{ fontSize: '32px', fontWeight: '800', color: '#FFFFFF', lineHeight: '1.25', marginBottom: '12px', letterSpacing: '-0.03em' }}>
-              {currentSlide.title}
-            </h1>
-            <p style={{ fontSize: '15px', color: '#CBD5E1', fontWeight: '400', marginBottom: '20px', lineHeight: '1.55' }}>
-              {currentSlide.subtitle}
-            </p>
-            <div style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '8px',
-              padding: '10px 16px',
-              backgroundColor: 'rgba(79, 70, 229, 0.25)',
-              border: '1px solid rgba(255, 255, 255, 0.18)',
-              borderRadius: 'var(--radius-md)',
-              backdropFilter: 'blur(10px)',
-              color: '#FFFFFF',
-              fontSize: '13px',
-              fontWeight: '600'
-            }}>
-              <Sparkles size={16} style={{ color: '#F59E0B' }} />
-              <span>{currentSlide.highlight}</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Bottom Carousel Controls & Accreditation */}
-        <div style={{ position: 'relative', zIndex: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <div style={{ display: 'flex', gap: '6px' }}>
-            {slides.map((_, index) => (
-              <button
-                key={index}
-                onClick={() => {
-                  setActiveSlideIndex(index);
-                  setImgError(false);
-                }}
-                style={{
-                  width: activeSlideIndex === index ? '30px' : '8px',
-                  height: '8px',
-                  borderRadius: 'var(--radius-pill)',
-                  backgroundColor: activeSlideIndex === index ? '#F59E0B' : 'rgba(255, 255, 255, 0.25)',
-                  border: 'none',
-                  cursor: 'pointer',
-                  transition: 'all 0.3s cubic-bezier(0.16, 1, 0.3, 1)'
-                }}
-                title={`Slide ${index + 1}`}
-              />
-            ))}
-          </div>
-
-          <div style={{ display: 'flex', gap: '14px', fontSize: '11px', color: '#94A3B8', fontWeight: '600' }}>
-            <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-              <CheckCircle2 size={13} style={{ color: '#10B981' }} /> AICTE Approved
-            </span>
-            <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-              <GraduationCap size={13} style={{ color: '#F59E0B' }} /> Anna Univ Affiliated
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* RIGHT COLUMN: Ultra-Clean Animated Glass Form */}
-      <div className="login-form-panel" style={{
-        position: 'relative',
-        overflow: 'hidden',
-        backgroundColor: '#F8FAFC',
-        backgroundImage: 'radial-gradient(rgba(203, 213, 225, 0.22) 1px, transparent 1px)',
-        backgroundSize: '24px 24px'
-      }}>
-        {/* Floating Ambient Pastel Orbs */}
-        <div style={{
-          position: 'absolute',
-          top: '-80px',
-          right: '-60px',
-          width: '320px',
-          height: '320px',
-          borderRadius: '50%',
-          background: 'radial-gradient(circle, rgba(79, 70, 229, 0.16) 0%, transparent 70%)',
-          filter: 'blur(40px)',
-          animation: 'loginOrbFloat 8s ease-in-out infinite',
-          pointerEvents: 'none'
-        }} />
-        <div style={{
-          position: 'absolute',
-          bottom: '-90px',
-          left: '-70px',
-          width: '340px',
-          height: '340px',
-          borderRadius: '50%',
-          background: 'radial-gradient(circle, rgba(2, 132, 199, 0.14) 0%, transparent 70%)',
-          filter: 'blur(45px)',
-          animation: 'loginOrbFloat 10s ease-in-out infinite reverse',
-          pointerEvents: 'none'
-        }} />
-        <div style={{
-          position: 'absolute',
-          top: '45%',
-          left: '50%',
-          width: '260px',
-          height: '260px',
-          borderRadius: '50%',
-          background: 'radial-gradient(circle, rgba(124, 58, 237, 0.10) 0%, transparent 70%)',
-          filter: 'blur(50px)',
-          animation: 'loginOrbFloat 12s ease-in-out infinite',
-          pointerEvents: 'none'
-        }} />
-
-        <div className="card login-card-animated" style={{
-          width: '100%',
-          maxWidth: '430px',
-          padding: '38px 34px',
-          boxShadow: '0 24px 48px -12px rgba(15, 23, 42, 0.10), 0 8px 20px -4px rgba(79, 70, 229, 0.08)',
-          border: '1px solid rgba(15, 23, 42, 0.06)',
-          borderTop: '1px solid #FFFFFF',
-          borderRadius: '24px',
-          backgroundColor: 'rgba(255, 255, 255, 0.86)',
-          backdropFilter: 'blur(24px) saturate(180%)',
-          WebkitBackdropFilter: 'blur(24px) saturate(180%)',
+      {/* Center Stage: Frosted Glass Bento Sign-In Card */}
+      <main
+        style={{
           position: 'relative',
-          zIndex: 2
-        }}>
-          <div className="login-stagger-1" style={{ textAlign: 'center', marginBottom: '26px' }}>
-            <span className="ngp-header-badge" style={{ marginBottom: '12px', display: 'inline-flex', animation: 'antigravityFloat 6s ease-in-out infinite' }}>
+          zIndex: 2,
+          flex: 1,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '28px 0',
+        }}
+      >
+        <div
+          className="card login-card-animated"
+          style={{
+            width: '100%',
+            maxWidth: '450px',
+            padding: '40px 36px',
+            borderRadius: '26px',
+            backgroundColor: 'rgba(255, 255, 255, 0.84)',
+            backdropFilter: 'blur(24px) saturate(180%)',
+            WebkitBackdropFilter: 'blur(24px) saturate(180%)',
+            border: '1px solid rgba(15, 23, 42, 0.06)',
+            borderTop: '1px solid #FFFFFF',
+            boxShadow: '0 24px 48px -12px rgba(15, 23, 42, 0.10), 0 8px 20px -4px rgba(79, 70, 229, 0.08)',
+          }}
+        >
+          <div className="login-stagger-1" style={{ textAlign: 'center', marginBottom: '28px' }}>
+            <span
+              className="ngp-header-badge"
+              style={{
+                marginBottom: '14px',
+                display: 'inline-flex',
+                animation: 'antigravityFloat 6s ease-in-out infinite',
+              }}
+            >
               <ShieldCheck size={13} style={{ color: '#D97706' }} />
               Official ERP Portal
             </span>
-            <h2 style={{ fontSize: '25px', fontWeight: '800', color: '#0F172A', marginTop: '4px', marginBottom: '6px', letterSpacing: '-0.02em' }}>
-              Portal Sign In
-            </h2>
-            <p style={{ color: '#64748B', fontSize: '13.5px', fontWeight: '500' }}>
-              Access Student, Faculty & Management Dashboards
+            <h1
+              style={{
+                fontSize: '28px',
+                fontWeight: '800',
+                color: '#0F172A',
+                marginBottom: '6px',
+                letterSpacing: '-0.02em',
+              }}
+            >
+              Welcome Back
+            </h1>
+            <p style={{ color: '#64748B', fontSize: '13.5px', fontWeight: '500', lineHeight: '1.5' }}>
+              Sign in to access Student, Faculty, HOD, Dean & Principal Dashboards
             </p>
           </div>
 
           {error && (
-            <div style={{
-              backgroundColor: '#FEF2F2',
-              color: '#DC2626',
-              padding: '12px 16px',
-              borderRadius: 'var(--radius-sm)',
-              fontSize: '13px',
-              fontWeight: '600',
-              marginBottom: '20px',
-              borderLeft: '4px solid #DC2626',
-              boxShadow: 'var(--shadow-xs)'
-            }}>
+            <div
+              style={{
+                backgroundColor: '#FFF1F2',
+                color: '#E11D48',
+                padding: '12px 16px',
+                borderRadius: '12px',
+                fontSize: '13px',
+                fontWeight: '600',
+                marginBottom: '20px',
+                border: '1px solid #FECDD3',
+              }}
+            >
               {error}
             </div>
           )}
 
           <form onSubmit={handleSubmit}>
             <div className="form-group login-stagger-2" style={{ marginBottom: '18px' }}>
-              <label className="form-label" htmlFor="username" style={{ fontSize: '13px', fontWeight: '700' }}>Username / Register No</label>
+              <label className="form-label" htmlFor="username" style={{ fontSize: '13px', fontWeight: '700', color: '#1E293B' }}>
+                Username / Register No
+              </label>
               <div style={{ position: 'relative' }}>
-                <User size={18} style={{
-                  position: 'absolute',
-                  left: '14px',
-                  top: '50%',
-                  transform: 'translateY(-50%)',
-                  color: '#94A3B8'
-                }} />
+                <User
+                  size={18}
+                  style={{
+                    position: 'absolute',
+                    left: '14px',
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    color: '#94A3B8',
+                  }}
+                />
                 <input
                   id="username"
                   type="text"
                   className="input"
-                  style={{ paddingLeft: '44px', height: '46px', fontSize: '14px' }}
-                  placeholder="Staff ID / Student Reg No"
+                  style={{ paddingLeft: '44px', height: '48px', fontSize: '14px', borderRadius: '14px' }}
+                  placeholder="Enter Username or Register No"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   disabled={submitting}
@@ -309,20 +259,25 @@ const Login = () => {
             </div>
 
             <div className="form-group login-stagger-3" style={{ marginBottom: '26px' }}>
-              <label className="form-label" htmlFor="password" style={{ fontSize: '13px', fontWeight: '700' }}>Password</label>
+              <label className="form-label" htmlFor="password" style={{ fontSize: '13px', fontWeight: '700', color: '#1E293B' }}>
+                Password
+              </label>
               <div style={{ position: 'relative' }}>
-                <Lock size={18} style={{
-                  position: 'absolute',
-                  left: '14px',
-                  top: '50%',
-                  transform: 'translateY(-50%)',
-                  color: '#94A3B8'
-                }} />
+                <Lock
+                  size={18}
+                  style={{
+                    position: 'absolute',
+                    left: '14px',
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    color: '#94A3B8',
+                  }}
+                />
                 <input
                   id="password"
                   type={showPassword ? 'text' : 'password'}
                   className="input"
-                  style={{ paddingLeft: '44px', paddingRight: '44px', height: '46px', fontSize: '14px' }}
+                  style={{ paddingLeft: '44px', paddingRight: '44px', height: '48px', fontSize: '14px', borderRadius: '14px' }}
                   placeholder="••••••••"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -340,9 +295,9 @@ const Login = () => {
                     border: 'none',
                     color: '#94A3B8',
                     cursor: 'pointer',
-                    padding: '4px'
+                    padding: '4px',
                   }}
-                  title={showPassword ? "Hide password" : "Show password"}
+                  title={showPassword ? 'Hide password' : 'Show password'}
                 >
                   {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
@@ -354,14 +309,16 @@ const Login = () => {
               className="btn btn-primary login-stagger-4"
               style={{
                 width: '100%',
-                height: '48px',
-                fontSize: '14.5px',
+                height: '50px',
+                fontSize: '15px',
                 fontWeight: '700',
-                borderRadius: 'var(--radius-pill)'
+                borderRadius: '9999px',
               }}
               disabled={submitting}
             >
-              {submitting ? 'Authenticating...' : (
+              {submitting ? (
+                'Authenticating...'
+              ) : (
                 <>
                   <span>Sign In to Dashboard</span>
                   <LogIn size={17} />
@@ -370,19 +327,41 @@ const Login = () => {
             </button>
           </form>
 
-          <div style={{
-            marginTop: '24px',
-            paddingTop: '16px',
-            borderTop: '1px solid var(--border-color)',
-            textAlign: 'center',
-            fontSize: '11.5px',
-            color: 'var(--text-muted)',
-            fontWeight: '600'
-          }}>
-            Dr. NGP Institute of Technology - Autonomous Campus ERP
+          <div
+            className="login-stagger-4"
+            style={{
+              marginTop: '26px',
+              paddingTop: '18px',
+              borderTop: '1px solid #E2E8F0',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '8px',
+              flexWrap: 'wrap',
+              fontSize: '11.5px',
+              color: '#64748B',
+              fontWeight: '600',
+            }}
+          >
+            <Sparkles size={13} style={{ color: '#4F46E5' }} />
+            <span>Smart Attendance · Real-Time Analytics · Role-Based Access</span>
           </div>
         </div>
-      </div>
+      </main>
+
+      {/* Subtle Bottom Copyright */}
+      <footer
+        style={{
+          position: 'relative',
+          zIndex: 2,
+          textAlign: 'center',
+          fontSize: '12px',
+          color: '#94A3B8',
+          fontWeight: '500',
+        }}
+      >
+        Dr. NGP Institute of Technology · Coimbatore · Autonomous Campus ERP
+      </footer>
     </div>
   );
 };
