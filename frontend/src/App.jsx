@@ -5,6 +5,8 @@ import Login from './components/Login';
 import StudentDashboard from './components/StudentDashboard';
 import StaffDashboard from './components/StaffDashboard';
 import HODDashboard from './components/HODDashboard';
+import DeanDashboard from './components/DeanDashboard';
+import PrincipalDashboard from './components/PrincipalDashboard';
 import { Menu, ShieldAlert, ExternalLink, RefreshCw } from 'lucide-react';
 import { api } from './api';
 import './App.css';
@@ -179,6 +181,10 @@ const MainPortal = () => {
         return <StaffDashboard activeTab={activeTab} />;
       case 'hod':
         return <HODDashboard activeTab={activeTab} setActiveTab={setActiveTab} />;
+      case 'dean':
+        return <DeanDashboard activeTab={activeTab} setActiveTab={setActiveTab} />;
+      case 'principal':
+        return <PrincipalDashboard activeTab={activeTab} setActiveTab={setActiveTab} />;
       case 'admin':
         return (
           <div style={{ maxWidth: '680px', marginTop: '20px', display: 'flex', flexDirection: 'column', gap: '20px' }}>

@@ -17,9 +17,10 @@ class ScheduleViewSet(viewsets.ModelViewSet):
         if day:
             queryset = queryset.filter(day=day)
 
-        # Staff can only see schedules for their department
-        if self.request.user.role in ['staff', 'hod'] and self.request.user.department:
-            queryset = queryset.filter(student_class__department=self.request.user.department)
+        # Staff/HOD/Dean can only see schedules for their managed departments
+        if self.request.user.role in ['staff', 'hod', 'dean']:
+            managed = self.request.user.get_managed_department_ids()
+            queryset = queryset.filter(student_class__department_id__in=managed)
         
         # Student can only see schedules for their class
         elif self.request.user.role == 'student' and hasattr(self.request.user, 'student'):

@@ -364,8 +364,10 @@ def api_student_stats(request, username):
         is_class_advisor = (student.student_class and student.student_class.advisor == request.user)
         if not (is_tutor or is_advisor or is_class_advisor):
             return Response({'detail': 'Unauthorized'}, status=status.HTTP_403_FORBIDDEN)
-    elif request.user.role == 'hod' and request.user.department != student.student_class.department:
-        return Response({'detail': 'Unauthorized'}, status=status.HTTP_403_FORBIDDEN)
+    elif request.user.role in ['hod', 'dean']:
+        dept_id = student.student_class.department_id if student.student_class else student.user.department_id
+        if not request.user.can_manage_department(dept_id):
+            return Response({'detail': 'Unauthorized'}, status=status.HTTP_403_FORBIDDEN)
 
     from timetable.models import Schedule
     from accounts.models import Subject
@@ -557,11 +559,12 @@ def api_attendance_report_data(request):
             records = Attendance.objects.filter(student=request.user.student)
         else:
             records = Attendance.objects.none()
-    elif request.user.role == 'hod':
-        records = Attendance.objects.filter(student__student_class__department=request.user.department)
+    elif request.user.role in ['hod', 'dean']:
+        managed = request.user.get_managed_department_ids()
+        records = Attendance.objects.filter(student__student_class__department_id__in=managed)
     elif request.user.role == 'staff':
         records = Attendance.objects.filter(student__student_class__department=request.user.department)
-    elif request.user.role == 'admin':
+    elif request.user.role in ['principal', 'admin'] or request.user.is_superuser:
         records = Attendance.objects.all()
     else:
         records = Attendance.objects.none()
@@ -648,8 +651,12 @@ def api_attendance_report_data(request):
     result = []
     if report_mode == 'day':
         students_query = Student.objects.all()
-        if request.user.role == 'hod' or request.user.role == 'staff':
-            students_query = students_query.filter(user__department=request.user.department)
+        managed = request.user.get_managed_department_ids()
+        if managed is not None:
+            students_query = students_query.filter(user__department_id__in=managed)
+        dept_id = request.query_params.get('department_id')
+        if dept_id:
+            students_query = students_query.filter(user__department_id=dept_id)
         
         if report_type == 'class' and class_id:
             students_query = students_query.filter(student_class_id=class_id)
@@ -730,8 +737,12 @@ def api_attendance_report_data(request):
     else:
         from leave.models import Leave
         students_query = Student.objects.all()
-        if request.user.role == 'hod' or request.user.role == 'staff':
-            students_query = students_query.filter(user__department=request.user.department)
+        managed = request.user.get_managed_department_ids()
+        if managed is not None:
+            students_query = students_query.filter(user__department_id__in=managed)
+        dept_id = request.query_params.get('department_id')
+        if dept_id:
+            students_query = students_query.filter(user__department_id=dept_id)
         
         if report_type == 'class' and class_id:
             students_query = students_query.filter(student_class_id=class_id)
@@ -851,7 +862,7 @@ def api_export_excel_report(request):
                     return Response({'detail': 'Access denied. You can only export report details for students in your assigned class or tutored group.'}, status=status.HTTP_403_FORBIDDEN)
             except Student.DoesNotExist:
                 return Response({'detail': 'Student not found.'}, status=status.HTTP_404_NOT_FOUND)
-    elif user.role not in ['hod', 'admin']:
+    elif user.role not in ['hod', 'dean', 'principal', 'admin']:
         return Response({'detail': 'Access denied.'}, status=status.HTTP_403_FORBIDDEN)
 
     is_tutor_role = hasattr(user, 'staff') and user.staff.staff_type == 'Tutor'
@@ -883,16 +894,22 @@ def api_export_excel_report(request):
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def api_morning_status_excel(request):
-    if request.user.role != 'hod':
+    if request.user.role not in ['hod', 'dean', 'principal', 'admin'] and not request.user.is_superuser:
         return Response({'detail': 'Unauthorized'}, status=status.HTTP_403_FORBIDDEN)
-        
+
     from accounts.models import Class, Student
     from attendance.models import Attendance
     import datetime
     from django.db.models import Count
-    
+
     today = datetime.date.today()
-    classes = Class.objects.filter(department=request.user.department).select_related('advisor')
+    managed = request.user.get_managed_department_ids()
+    classes = Class.objects.all().select_related('advisor', 'department')
+    if managed is not None:
+        classes = classes.filter(department_id__in=managed)
+    dept_id = request.query_params.get('department_id')
+    if dept_id:
+        classes = classes.filter(department_id=dept_id)
     
     student_counts = Student.objects.filter(student_class__in=classes).values('student_class_id').annotate(count=Count('user_id'))
     att_counts = Attendance.objects.filter(
@@ -1653,16 +1670,18 @@ class AttendanceViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=['get'], url_path='hod-morning-download')
     def hod_morning_download(self, request):
         user = self.request.user
-        if user.role != 'hod':
+        if user.role not in ['hod', 'dean', 'principal', 'admin'] and not user.is_superuser:
             return Response({'detail': 'Unauthorized'}, status=status.HTTP_403_FORBIDDEN)
-            
+
         class_id = request.query_params.get('class_id')
         if not class_id:
             return Response({'detail': 'class_id is required.'}, status=status.HTTP_400_BAD_REQUEST)
-            
+
         from accounts.models import Class
         from accounts.utils import get_live_class_attendance_matrix
-        target_class = get_object_or_404(Class, id=class_id, department=user.department)
+        target_class = get_object_or_404(Class, id=class_id)
+        if not user.can_manage_department(target_class.department_id):
+            return Response({'detail': 'Unauthorized for this class.'}, status=status.HTTP_403_FORBIDDEN)
         matrix = get_live_class_attendance_matrix(target_class)
         session_date = matrix['date']
         

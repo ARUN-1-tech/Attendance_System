@@ -27,10 +27,19 @@ class User(AbstractUser):
         ('student', 'Student'),
         ('staff', 'Staff'),
         ('hod', 'HOD'),
+        ('dean', 'Dean'),
+        ('principal', 'Principal'),
         ('admin', 'Admin'),
     )
     role = models.CharField(max_length=20, choices=ROLE_CHOICES, default='student')
     department = models.ForeignKey(Department, on_delete=models.SET_NULL, null=True, blank=True)
+    managed_hods = models.ManyToManyField(
+        'self',
+        symmetrical=False,
+        related_name='managing_deans',
+        blank=True,
+        limit_choices_to={'role': 'hod'},
+    )
     phone_number = models.CharField(max_length=15, null=True, blank=True)
     dob = models.DateField(null=True, blank=True)
     profile_photo = models.TextField(null=True, blank=True)
@@ -41,6 +50,30 @@ class User(AbstractUser):
         if self.is_superuser and self.role == 'student':
             self.role = 'admin'
         super().save(*args, **kwargs)
+
+    def get_managed_department_ids(self):
+        """Return None for institution-wide roles, or a set of managed department IDs."""
+        if self.role in ['principal', 'admin'] or self.is_superuser:
+            return None
+        if self.role == 'dean':
+            dept_ids = set(
+                self.managed_hods.exclude(department_id__isnull=True).values_list('department_id', flat=True)
+            )
+            if self.department_id:
+                dept_ids.add(self.department_id)
+            return dept_ids
+        if self.role in ['hod', 'staff']:
+            return {self.department_id} if self.department_id else set()
+        return set()
+
+    def can_manage_department(self, department_id):
+        """Return True if this user has authority over the given department ID."""
+        if not department_id:
+            return False
+        managed = self.get_managed_department_ids()
+        if managed is None:
+            return True
+        return department_id in managed
 
 class Class(models.Model):
     CLASS_TYPE_CHOICES = (

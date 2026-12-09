@@ -10,8 +10,9 @@ class UserAdmin(BaseUserAdmin):
     ordering = ('username',)
 
     fieldsets = BaseUserAdmin.fieldsets + (
-        ('Custom Profile Info', {'fields': ('role', 'department', 'phone_number', 'dob', 'profile_photo')}),
+        ('Custom Profile Info', {'fields': ('role', 'department', 'managed_hods', 'phone_number', 'dob', 'profile_photo')}),
     )
+    filter_horizontal = ('managed_hods',)
     add_fieldsets = BaseUserAdmin.add_fieldsets + (
         ('Custom Profile Info', {'fields': ('role', 'department', 'phone_number', 'dob')}),
     )

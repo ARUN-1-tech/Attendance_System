@@ -31,10 +31,15 @@ class LeaveViewSet(viewsets.ModelViewSet):
                 queryset = queryset.filter(
                     Q(student__tutor=user) | Q(student__advisor=user)
                 )
+        elif user.role == 'dean':
+            managed = user.get_managed_department_ids()
+            queryset = queryset.filter(student__user__department_id__in=managed)
         elif user.role == 'hod':
             queryset = queryset.filter(
                 student__user__department=user.department
             )
+        elif user.role in ['principal', 'admin'] or user.is_superuser:
+            pass
         return queryset
 
     def perform_create(self, serializer):
@@ -62,7 +67,7 @@ class LeaveViewSet(viewsets.ModelViewSet):
         user = request.user
         action_type = request.data.get('action') # 'Approve' or 'Reject'
 
-        if user.role not in ['staff', 'hod']:
+        if user.role not in ['staff', 'hod', 'dean', 'principal']:
             return Response({'detail': 'Unauthorized'}, status=status.HTTP_403_FORBIDDEN)
 
         if action_type == 'Reject':
@@ -82,7 +87,9 @@ class LeaveViewSet(viewsets.ModelViewSet):
                     leave.final_status = 'Rejected'
                 else:
                     return Response({'detail': 'Not authorized to reject at this stage'}, status=status.HTTP_400_BAD_REQUEST)
-            elif user.role == 'hod':
+            elif user.role in ['hod', 'dean', 'principal']:
+                if not user.can_manage_department(leave.student.user.department_id):
+                    return Response({'detail': 'Not authorized for this department.'}, status=status.HTTP_403_FORBIDDEN)
                 leave.hod_approved = 'Rejected'
                 leave.final_status = 'Rejected'
             leave.save()
@@ -111,7 +118,9 @@ class LeaveViewSet(viewsets.ModelViewSet):
                 else:
                     return Response({'detail': 'Not authorized to approve at this stage'}, status=status.HTTP_400_BAD_REQUEST)
                     
-            elif user.role == 'hod':
+            elif user.role in ['hod', 'dean', 'principal']:
+                if not user.can_manage_department(leave.student.user.department_id):
+                    return Response({'detail': 'Not authorized for this department.'}, status=status.HTTP_403_FORBIDDEN)
                 if leave.advisor_approved == 'Approved' and leave.hod_approved == 'Pending':
                     leave.hod_approved = 'Approved'
                     leave.final_status = 'Approved'
@@ -122,9 +131,9 @@ class LeaveViewSet(viewsets.ModelViewSet):
                     # Update attendance records
                     Attendance.objects.filter(student=leave.student, date=leave.date).update(status=leave.leave_type)
                     leave.save()
-                    return Response({'detail': 'Approved successfully by HOD'})
+                    return Response({'detail': f'Approved successfully by {user.role.upper()}'})
                 else:
-                    return Response({'detail': 'Leave not ready for HOD approval'}, status=status.HTTP_400_BAD_REQUEST)
+                    return Response({'detail': 'Leave not ready for HOD/Dean approval'}, status=status.HTTP_400_BAD_REQUEST)
 
         return Response({'detail': 'Invalid action'}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -134,7 +143,7 @@ class LeaveViewSet(viewsets.ModelViewSet):
         user = request.user
         action_type = request.data.get('action') # 'Approve' or 'Reject'
 
-        if user.role not in ['staff', 'hod']:
+        if user.role not in ['staff', 'hod', 'dean', 'principal']:
             return Response({'detail': 'Unauthorized'}, status=status.HTTP_403_FORBIDDEN)
 
         if user.role == 'staff' and leave.student.tutor != user:
@@ -154,16 +163,17 @@ class LeaveViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=['post'], url_path='cleanup')
     def cleanup(self, request):
         user = request.user
-        if user.role not in ['staff', 'hod']:
+        if user.role not in ['staff', 'hod', 'dean', 'principal']:
             return Response({'detail': 'Unauthorized'}, status=status.HTTP_403_FORBIDDEN)
             
-        if user.role == 'hod':
-            students = Student.objects.filter(user__department=user.department)
+        if user.role in ['hod', 'dean', 'principal']:
+            managed = user.get_managed_department_ids()
+            students = Student.objects.all() if managed is None else Student.objects.filter(user__department_id__in=managed)
             Leave.objects.filter(
                 student__in=students,
                 is_archived=False
             ).exclude(hod_approved='Pending').update(is_archived=True)
-            return Response({'detail': 'Cleaned up processed HOD approvals'})
+            return Response({'detail': 'Cleaned up processed approvals'})
             
         elif user.role == 'staff':
             if not hasattr(user, 'staff') or user.staff.staff_type == 'Normal':

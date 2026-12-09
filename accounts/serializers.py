@@ -8,16 +8,67 @@ class DepartmentSerializer(serializers.ModelSerializer):
 
 class UserSerializer(serializers.ModelSerializer):
     department_name = serializers.CharField(source='department.name', read_only=True)
+    managed_hods = serializers.PrimaryKeyRelatedField(
+        many=True,
+        queryset=User.objects.filter(role='hod'),
+        required=False
+    )
+    managed_hod_details = serializers.SerializerMethodField()
+    managed_departments = serializers.SerializerMethodField()
+    managing_deans = serializers.SerializerMethodField()
 
     class Meta:
         model = User
-        fields = ['id', 'username', 'email', 'first_name', 'last_name', 'role', 'department', 'department_name', 'phone_number', 'is_superuser', 'password', 'dob', 'profile_photo']
+        fields = [
+            'id', 'username', 'email', 'first_name', 'last_name', 'role',
+            'department', 'department_name', 'phone_number', 'is_superuser',
+            'password', 'dob', 'profile_photo', 'managed_hods',
+            'managed_hod_details', 'managed_departments', 'managing_deans'
+        ]
         extra_kwargs = {
             'password': {'write_only': True, 'required': False},
             'username': {
                 'validators': []
             }
         }
+
+    def get_managed_hod_details(self, obj):
+        if obj.role != 'dean':
+            return []
+        return [
+            {
+                'id': h.id,
+                'username': h.username,
+                'first_name': h.first_name,
+                'last_name': h.last_name,
+                'email': h.email,
+                'phone_number': h.phone_number,
+                'department': h.department_id,
+                'department_name': h.department.name if h.department else None,
+            }
+            for h in obj.managed_hods.select_related('department').all()
+        ]
+
+    def get_managed_departments(self, obj):
+        if obj.role != 'dean':
+            return []
+        dept_ids = obj.get_managed_department_ids()
+        if not dept_ids:
+            return []
+        return list(Department.objects.filter(id__in=dept_ids).values('id', 'name').order_by('name'))
+
+    def get_managing_deans(self, obj):
+        if obj.role != 'hod':
+            return []
+        return [
+            {
+                'id': d.id,
+                'username': d.username,
+                'first_name': d.first_name,
+                'last_name': d.last_name,
+            }
+            for d in obj.managing_deans.all()
+        ]
 
     def validate_username(self, value):
         if not value:
@@ -45,6 +96,28 @@ class UserSerializer(serializers.ModelSerializer):
         if qs.exists():
             raise serializers.ValidationError("A user with that username already exists.")
         return clean_value
+
+    def create(self, validated_data):
+        managed_hods = validated_data.pop('managed_hods', None)
+        password = validated_data.pop('password', None) or 'password123'
+        user = User(**validated_data)
+        user.set_password(password)
+        user.save()
+        if managed_hods is not None and user.role == 'dean':
+            user.managed_hods.set(managed_hods)
+        return user
+
+    def update(self, instance, validated_data):
+        managed_hods = validated_data.pop('managed_hods', None)
+        password = validated_data.pop('password', None)
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+        if password:
+            instance.set_password(password)
+        instance.save()
+        if managed_hods is not None and instance.role == 'dean':
+            instance.managed_hods.set(managed_hods)
+        return instance
 
 class ClassSerializer(serializers.ModelSerializer):
     department_name = serializers.CharField(source='department.name', read_only=True)

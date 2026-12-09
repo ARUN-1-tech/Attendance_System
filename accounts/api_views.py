@@ -16,7 +16,7 @@ def enrich_user_data(user, data):
     from accounts.utils import has_active_otp
     if user.role == 'student':
         data['hide_logout'] = has_active_otp(user)
-    elif user.role in ['staff', 'hod']:
+    elif user.role in ['staff', 'hod', 'dean']:
         from attendance.models import OTP
         from django.utils import timezone
         from datetime import timedelta
@@ -81,7 +81,7 @@ def api_login(request):
         if user.role == 'student' and hasattr(user, 'student'):
             user_data['student_details'] = StudentSerializer(user.student).data
 
-        elif user.role in ['staff', 'hod'] and hasattr(user, 'staff'):
+        elif user.role in ['staff', 'hod', 'dean'] and hasattr(user, 'staff'):
             user_data['staff_details'] = StaffSerializer(user.staff).data
 
         user_data = enrich_user_data(user, user_data)
@@ -124,7 +124,7 @@ def api_me(request):
     if user.role == 'student' and hasattr(user, 'student'):
         student = user.student
         data['student_details'] = StudentSerializer(student).data
-    elif user.role in ['staff', 'hod'] and hasattr(user, 'staff'):
+    elif user.role in ['staff', 'hod', 'dean'] and hasattr(user, 'staff'):
         staff = user.staff
         data['staff_details'] = StaffSerializer(staff).data
         
@@ -136,25 +136,69 @@ class DepartmentViewSet(viewsets.ModelViewSet):
     serializer_class = DepartmentSerializer
     permission_classes = [permissions.IsAuthenticated]
 
+    def _check_admin_or_principal(self, request):
+        if request.user.role not in ['principal', 'admin'] and not request.user.is_superuser:
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied('Only Principal or Admin can modify departments.')
+
+    def perform_create(self, serializer):
+        self._check_admin_or_principal(self.request)
+        serializer.save()
+
+    def perform_update(self, serializer):
+        self._check_admin_or_principal(self.request)
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        self._check_admin_or_principal(self.request)
+        instance.delete()
+
 class ClassViewSet(viewsets.ModelViewSet):
     queryset = Class.objects.all()
     serializer_class = ClassSerializer
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        queryset = Class.objects.all()
+        queryset = Class.objects.all().select_related('department', 'tutor1', 'tutor2', 'tutor3', 'advisor')
+        managed = self.request.user.get_managed_department_ids()
+        if managed is not None:
+            queryset = queryset.filter(department_id__in=managed)
         dept_id = self.request.query_params.get('department')
         if dept_id:
             queryset = queryset.filter(department_id=dept_id)
-        elif self.request.user.role in ['staff', 'hod'] and self.request.user.department:
-            queryset = queryset.filter(department=self.request.user.department)
         return queryset
 
     def perform_create(self, serializer):
-        if self.request.user.role == 'hod' and self.request.user.department:
-            serializer.save(department=self.request.user.department)
+        user = self.request.user
+        from rest_framework.exceptions import PermissionDenied
+        if user.role not in ['hod', 'dean', 'principal', 'admin'] and not user.is_superuser:
+            raise PermissionDenied('Only HOD, Dean, Principal, or Admin can create classes.')
+        if user.role == 'hod' and user.department:
+            serializer.save(department=user.department)
         else:
-            serializer.save()
+            dept = serializer.validated_data.get('department') or user.department
+            if not dept or not user.can_manage_department(dept.id):
+                raise PermissionDenied('Not authorized to create a class in this department.')
+            serializer.save(department=dept)
+
+    def perform_update(self, serializer):
+        user = self.request.user
+        instance = self.get_object()
+        from rest_framework.exceptions import PermissionDenied
+        if user.role not in ['hod', 'dean', 'principal', 'admin'] and not user.is_superuser:
+            raise PermissionDenied('Not authorized to update classes.')
+        if not user.can_manage_department(instance.department_id):
+            raise PermissionDenied('Not authorized to update classes in this department.')
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        user = self.request.user
+        from rest_framework.exceptions import PermissionDenied
+        if user.role not in ['hod', 'dean', 'principal', 'admin'] and not user.is_superuser:
+            raise PermissionDenied('Not authorized to delete classes.')
+        if not user.can_manage_department(instance.department_id):
+            raise PermissionDenied('Not authorized to delete classes in this department.')
+        instance.delete()
 
 class SubjectViewSet(viewsets.ModelViewSet):
     queryset = Subject.objects.all()
@@ -183,9 +227,9 @@ class SubjectViewSet(viewsets.ModelViewSet):
             dept_id = self.request.query_params.get('department')
             if dept_id:
                 queryset = queryset.filter(department_id=dept_id)
-            if self.request.user.role in ['staff', 'hod'] and self.request.user.department:
-                # If HOD or staff requesting general list without my_subjects/class_id, show department subjects or assigned
-                queryset = queryset.filter(department=self.request.user.department)
+            managed = self.request.user.get_managed_department_ids()
+            if managed is not None and self.request.user.role in ['staff', 'hod', 'dean']:
+                queryset = queryset.filter(department_id__in=managed)
         return queryset
 
     def perform_create(self, serializer):
@@ -206,6 +250,9 @@ class SubjectViewSet(viewsets.ModelViewSet):
                 return
         if user.role == 'hod' and user.department:
             subj = serializer.save(department=user.department)
+        elif user.role == 'dean':
+            dept = serializer.validated_data.get('department') or (serializer.validated_data.get('student_class').department if serializer.validated_data.get('student_class') else user.department)
+            subj = serializer.save(department=dept)
         else:
             subj = serializer.save()
         if subj.subject_type == 'PROFESSIONAL_ELECTIVE' and subj.student_class:
@@ -234,7 +281,7 @@ class SubjectViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=['get'], url_path='available-open-electives')
     def available_open_electives(self, request):
         user = request.user
-        if user.role not in ['staff', 'hod', 'admin']:
+        if user.role not in ['staff', 'hod', 'dean', 'principal', 'admin']:
             return Response({'detail': 'Permission denied.'}, status=status.HTTP_403_FORBIDDEN)
 
         from accounts.models import Class, Subject
@@ -267,7 +314,7 @@ class SubjectViewSet(viewsets.ModelViewSet):
             class_enrolled_count = sub.elective_students.filter(student_class=target_class).count()
             total_enrolled_count = sub.elective_students.count()
             creator_advisor_id = sub.student_class.advisor_id if sub.student_class else None
-            is_creator_advisor = (creator_advisor_id == user.id) or (user.role in ['hod', 'admin'])
+            is_creator_advisor = (creator_advisor_id == user.id) or (user.role in ['hod', 'dean', 'principal', 'admin'])
             
             data.append({
                 'id': sub.id,
@@ -291,7 +338,7 @@ class SubjectViewSet(viewsets.ModelViewSet):
     def toggle_acceptance(self, request, pk=None):
         subject = self.get_object()
         user = request.user
-        if user.role not in ['staff', 'hod', 'admin']:
+        if user.role not in ['staff', 'hod', 'dean', 'principal', 'admin']:
             return Response({'detail': 'Permission denied.'}, status=status.HTTP_403_FORBIDDEN)
 
         from accounts.models import Class
@@ -500,35 +547,181 @@ class UserViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        queryset = User.objects.all()
+        user = self.request.user
+        queryset = User.objects.all().select_related('department').prefetch_related('managed_hods', 'managing_deans')
+
+        if user.role in ['principal', 'admin'] or user.is_superuser:
+            pass
+        elif user.role == 'dean':
+            managed_depts = user.get_managed_department_ids()
+            managed_hod_ids = list(user.managed_hods.values_list('id', flat=True))
+            queryset = queryset.filter(
+                Q(id=user.id) |
+                Q(id__in=managed_hod_ids) |
+                Q(department_id__in=managed_depts, role__in=['staff', 'student', 'hod'])
+            ).distinct()
+        elif user.role == 'hod':
+            if user.department_id:
+                queryset = queryset.filter(Q(department=user.department) | Q(id=user.id)).distinct()
+            else:
+                queryset = queryset.filter(id=user.id)
+        elif user.role == 'staff':
+            if user.department_id:
+                queryset = queryset.filter(Q(id=user.id) | Q(department=user.department, role='staff')).distinct()
+            else:
+                queryset = queryset.filter(id=user.id)
+        else:
+            queryset = queryset.filter(id=user.id)
+
         role = self.request.query_params.get('role')
         if role:
             queryset = queryset.filter(role=role)
-        # HOD can only see users in their department
-        if self.request.user.role == 'hod' and self.request.user.department:
-            queryset = queryset.filter(department=self.request.user.department)
-        return queryset
+        dept_id = self.request.query_params.get('department')
+        if dept_id:
+            queryset = queryset.filter(department_id=dept_id)
+        if self.request.query_params.get('managed_only') == 'true' and user.role == 'dean':
+            queryset = queryset.filter(id__in=user.managed_hods.values_list('id', flat=True))
+        return queryset.order_by('first_name', 'username')
+
+    def create(self, request, *args, **kwargs):
+        creator = request.user
+        target_role = request.data.get('role', 'student')
+
+        if creator.role in ['principal', 'admin'] or creator.is_superuser:
+            if target_role in ['admin', 'principal'] and not creator.is_superuser:
+                return Response({'detail': 'Only superusers can create Admin or Principal accounts.'}, status=status.HTTP_403_FORBIDDEN)
+            if target_role == 'hod' and not request.data.get('department'):
+                return Response({'detail': 'Department is required when creating an HOD.'}, status=status.HTTP_400_BAD_REQUEST)
+        elif creator.role == 'dean':
+            if target_role not in ['hod', 'staff', 'student']:
+                return Response({'detail': 'Deans can only create HOD, Staff, or Student accounts.'}, status=status.HTTP_403_FORBIDDEN)
+            dept_id = request.data.get('department')
+            if target_role == 'hod':
+                if not dept_id:
+                    return Response({'detail': 'Department is required when creating an HOD.'}, status=status.HTTP_400_BAD_REQUEST)
+            elif dept_id and not creator.can_manage_department(int(dept_id)):
+                return Response({'detail': 'Not authorized to create users in this department.'}, status=status.HTTP_403_FORBIDDEN)
+        elif creator.role == 'hod':
+            if target_role not in ['staff', 'student']:
+                return Response({'detail': 'HODs can only create Staff or Student accounts.'}, status=status.HTTP_403_FORBIDDEN)
+        else:
+            return Response({'detail': 'Not authorized to create users.'}, status=status.HTTP_403_FORBIDDEN)
+
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        new_user = serializer.save()
+
+        # If a Dean creates an HOD, automatically link the HOD under this Dean
+        if creator.role == 'dean' and new_user.role == 'hod':
+            creator.managed_hods.add(new_user)
+
+        # Optionally allow Principal/Admin to link managing_dean_id when creating an HOD
+        if creator.role in ['principal', 'admin'] or creator.is_superuser:
+            managing_dean_id = request.data.get('managing_dean_id')
+            if managing_dean_id and new_user.role == 'hod':
+                dean_user = User.objects.filter(id=managing_dean_id, role='dean').first()
+                if dean_user:
+                    dean_user.managed_hods.add(new_user)
+
+        headers = self.get_success_headers(serializer.data)
+        return Response(self.get_serializer(new_user).data, status=status.HTTP_201_CREATED, headers=headers)
+
+    def update(self, request, *args, **kwargs):
+        partial = kwargs.pop('partial', False)
+        actor = request.user
+        target = self.get_object()
+        data = request.data.copy() if hasattr(request.data, 'copy') else dict(request.data)
+
+        if actor == target:
+            # Prevent privilege escalation on self-update
+            for protected_field in ['role', 'is_superuser', 'is_staff', 'managed_hods']:
+                data.pop(protected_field, None)
+        elif actor.role in ['principal', 'admin'] or actor.is_superuser:
+            new_role = data.get('role')
+            if new_role in ['admin', 'principal'] and not actor.is_superuser:
+                return Response({'detail': 'Only superusers can assign Admin or Principal roles.'}, status=status.HTTP_403_FORBIDDEN)
+        elif actor.role == 'dean':
+            is_managed_hod = (target.role == 'hod' and actor.managed_hods.filter(id=target.id).exists())
+            is_managed_dept_user = (target.role in ['staff', 'student'] and actor.can_manage_department(target.department_id))
+            if not (is_managed_hod or is_managed_dept_user):
+                return Response({'detail': 'You can only edit HODs you control or users in your managed departments.'}, status=status.HTTP_403_FORBIDDEN)
+            if data.get('role') and data.get('role') != target.role:
+                return Response({'detail': 'Deans cannot change user roles.'}, status=status.HTTP_403_FORBIDDEN)
+            data.pop('is_superuser', None)
+            data.pop('is_staff', None)
+        elif actor.role == 'hod':
+            if target.role not in ['staff', 'student'] or target.department_id != actor.department_id:
+                return Response({'detail': 'HODs can only edit Staff or Students in their own department.'}, status=status.HTTP_403_FORBIDDEN)
+            data.pop('role', None)
+            data.pop('is_superuser', None)
+            data.pop('is_staff', None)
+        else:
+            return Response({'detail': 'Not authorized to update this user.'}, status=status.HTTP_403_FORBIDDEN)
+
+        serializer = self.get_serializer(target, data=data, partial=partial)
+        serializer.is_valid(raise_exception=True)
+        self.perform_update(serializer)
+        return Response(serializer.data)
+
+    def destroy(self, request, *args, **kwargs):
+        actor = request.user
+        target = self.get_object()
+        if actor == target:
+            return Response({'detail': 'You cannot delete your own account.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        if actor.role in ['principal', 'admin'] or actor.is_superuser:
+            if target.role in ['admin', 'principal'] and not actor.is_superuser:
+                return Response({'detail': 'Only superusers can delete Admin or Principal accounts.'}, status=status.HTTP_403_FORBIDDEN)
+        elif actor.role == 'dean':
+            is_managed_hod = (target.role == 'hod' and actor.managed_hods.filter(id=target.id).exists())
+            is_managed_dept_user = (target.role in ['staff', 'student'] and actor.can_manage_department(target.department_id))
+            if not (is_managed_hod or is_managed_dept_user):
+                return Response({'detail': 'You can only delete HODs you control or users in your managed departments.'}, status=status.HTTP_403_FORBIDDEN)
+        elif actor.role == 'hod':
+            if target.role not in ['staff', 'student'] or target.department_id != actor.department_id:
+                return Response({'detail': 'HODs can only delete Staff or Students in their own department.'}, status=status.HTTP_403_FORBIDDEN)
+        else:
+            return Response({'detail': 'Not authorized to delete users.'}, status=status.HTTP_403_FORBIDDEN)
+
+        return super().destroy(request, *args, **kwargs)
+
+    @action(detail=True, methods=['post'], url_path='assign_hods')
+    def assign_hods(self, request, pk=None):
+        if request.user.role not in ['principal', 'admin'] and not request.user.is_superuser:
+            return Response({'detail': 'Only Principal or Admin can assign HODs to a Dean.'}, status=status.HTTP_403_FORBIDDEN)
+        dean_user = self.get_object()
+        if dean_user.role != 'dean':
+            return Response({'detail': 'Target user is not a Dean.'}, status=status.HTTP_400_BAD_REQUEST)
+        hod_ids = request.data.get('hod_ids', [])
+        if not isinstance(hod_ids, list):
+            return Response({'detail': 'hod_ids must be a list.'}, status=status.HTTP_400_BAD_REQUEST)
+        hods = User.objects.filter(id__in=hod_ids, role='hod')
+        dean_user.managed_hods.set(hods)
+        return Response(self.get_serializer(dean_user).data, status=status.HTTP_200_OK)
 
     @action(detail=True, methods=['post'], url_path='change_password')
     def change_password(self, request, pk=None):
-        user = self.get_object()
-        # Verify the user is either requesting for themselves or is a superuser
-        if not request.user.is_superuser and request.user != user:
+        user = get_object_or_404(User, pk=pk)
+        actor = request.user
+        is_dean_of_hod = (actor.role == 'dean' and user.role == 'hod' and actor.managed_hods.filter(id=user.id).exists())
+        is_principal_or_admin = (actor.role in ['principal', 'admin'] or actor.is_superuser) and (user.role not in ['admin', 'principal'] or actor.is_superuser or actor == user)
+
+        if actor != user and not is_principal_or_admin and not is_dean_of_hod:
             return Response({'detail': 'You do not have permission to change this user\'s password.'}, status=status.HTTP_403_FORBIDDEN)
-            
+
         current_password = request.data.get('current_password')
         new_password = request.data.get('new_password')
-        
+
         if not new_password:
             return Response({'detail': 'New password is required.'}, status=status.HTTP_400_BAD_REQUEST)
-            
-        # Check current password (only if not admin changing another user's password)
-        if request.user == user:
+
+        # Check current password only when user is changing their own password
+        if actor == user:
             if not current_password:
                 return Response({'detail': 'Current password is required.'}, status=status.HTTP_400_BAD_REQUEST)
             if not user.check_password(current_password):
                 return Response({'detail': 'Incorrect current password.'}, status=status.HTTP_400_BAD_REQUEST)
-                
+
         user.set_password(new_password)
         user.save()
         update_session_auth_hash(request, user)
@@ -541,22 +734,26 @@ class StudentViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         queryset = Student.objects.all().select_related('user', 'student_class', 'student_class__department', 'tutor', 'advisor')
-        # HOD can only see students in their department
-        if self.request.user.role == 'hod' and self.request.user.department:
-            queryset = queryset.filter(user__department=self.request.user.department)
-        elif self.request.user.role == 'staff' and self.request.user.department:
-            queryset = queryset.filter(user__department=self.request.user.department)
+        managed = self.request.user.get_managed_department_ids()
+        if managed is not None:
+            queryset = queryset.filter(user__department_id__in=managed)
+        dept_id = self.request.query_params.get('department')
+        if dept_id:
+            queryset = queryset.filter(user__department_id=dept_id)
         return queryset.order_by('reg_no', 'user__username')
 
     def create(self, request, *args, **kwargs):
         user = request.user
         is_advisor = (user.role == 'staff' and hasattr(user, 'staff') and user.staff.staff_type == 'Advisor')
-        if user.role != 'hod' and not is_advisor:
-            return Response({'detail': 'Only Advisors and HODs can create students.'}, status=status.HTTP_403_FORBIDDEN)
+        if user.role not in ['hod', 'dean', 'principal', 'admin'] and not is_advisor:
+            return Response({'detail': 'Only Advisors, HODs, Deans, and Principals can create students.'}, status=status.HTTP_403_FORBIDDEN)
         return super().create(request, *args, **kwargs)
 
     def perform_create(self, serializer):
-        if self.request.user.department:
+        student_class = serializer.validated_data.get('student_class')
+        if student_class and student_class.department:
+            serializer.validated_data['user']['department'] = student_class.department
+        elif self.request.user.department:
             serializer.validated_data['user']['department'] = self.request.user.department
         serializer.save()
 
@@ -573,11 +770,12 @@ class StudentViewSet(viewsets.ModelViewSet):
         if is_tutor:
             if student.tutor != user:
                 return Response({'detail': 'Tutors can only delete their own tutored students.'}, status=status.HTTP_403_FORBIDDEN)
-        elif user.role != 'hod' and not is_advisor:
-            return Response({'detail': 'Only Advisors, Tutors (for their own students), and HODs can delete students.'}, status=status.HTTP_403_FORBIDDEN)
-            
-        if student.user.department != user.department:
-            return Response({'detail': 'Not authorized to delete this student.'}, status=status.HTTP_403_FORBIDDEN)
+        elif user.role not in ['hod', 'dean', 'principal', 'admin'] and not is_advisor:
+            return Response({'detail': 'Only Advisors, Tutors (for their own students), HODs, Deans, and Principals can delete students.'}, status=status.HTTP_403_FORBIDDEN)
+
+        if user.role not in ['principal', 'admin'] and not user.is_superuser:
+            if not user.can_manage_department(student.user.department_id):
+                return Response({'detail': 'Not authorized to delete this student.'}, status=status.HTTP_403_FORBIDDEN)
             
         return super().destroy(request, *args, **kwargs)
 
@@ -588,10 +786,10 @@ class StudentViewSet(viewsets.ModelViewSet):
         
         student = self.get_object()
         
-        if user.role != 'admin' and user.role != 'hod' and not is_advisor and not (is_tutor and student.tutor == user) and student.advisor != user and getattr(student.student_class, 'advisor', None) != user:
-            return Response({'detail': 'Only Advisors, Tutors (for their own students), HODs, and Admins can edit students.'}, status=status.HTTP_403_FORBIDDEN)
-            
-        if user.role != 'admin' and user.department and student.user.department and student.user.department != user.department:
+        if user.role not in ['admin', 'principal', 'dean', 'hod'] and not is_advisor and not (is_tutor and student.tutor == user) and student.advisor != user and getattr(student.student_class, 'advisor', None) != user:
+            return Response({'detail': 'Only Advisors, Tutors (for their own students), HODs, Deans, Principals, and Admins can edit students.'}, status=status.HTTP_403_FORBIDDEN)
+
+        if user.role not in ['admin', 'principal'] and not user.is_superuser and student.user.department_id and not user.can_manage_department(student.user.department_id):
             return Response({'detail': 'Not authorized to edit this student.'}, status=status.HTTP_403_FORBIDDEN)
             
         # Support password update directly in update
@@ -612,7 +810,7 @@ class StudentViewSet(viewsets.ModelViewSet):
         is_advisor = (user.role == 'staff' and hasattr(user, 'staff') and user.staff.staff_type == 'Advisor')
         is_tutor = (user.role == 'staff' and hasattr(user, 'staff') and user.staff.staff_type == 'Tutor')
         
-        if user.role != 'admin' and user.role != 'hod' and not is_advisor and not (is_tutor and student.tutor == user) and student.advisor != user and getattr(student.student_class, 'advisor', None) != user:
+        if user.role not in ['admin', 'principal', 'dean', 'hod'] and not is_advisor and not (is_tutor and student.tutor == user) and student.advisor != user and getattr(student.student_class, 'advisor', None) != user:
             return Response({'detail': 'Not authorized to change this student password.'}, status=status.HTTP_403_FORBIDDEN)
             
         new_password = request.data.get('password') or request.data.get('new_password')
@@ -627,10 +825,10 @@ class StudentViewSet(viewsets.ModelViewSet):
     def bulk_create(self, request):
         user = request.user
         is_advisor = (user.role == 'staff' and hasattr(user, 'staff') and user.staff.staff_type == 'Advisor')
-        if user.role != 'hod' and not is_advisor:
-            return Response({'detail': 'Only Advisors and HODs can perform bulk addition of students.'}, status=status.HTTP_403_FORBIDDEN)
-            
-        if not user.department:
+        if user.role not in ['hod', 'dean', 'principal', 'admin'] and not is_advisor:
+            return Response({'detail': 'Only Advisors, HODs, Deans, and Principals can perform bulk addition of students.'}, status=status.HTTP_403_FORBIDDEN)
+
+        if user.role in ['hod', 'staff'] and not user.department:
             return Response({'detail': 'HOD/Advisor has no department assigned.'}, status=status.HTTP_400_BAD_REQUEST)
             
         file_obj = request.FILES.get('file')
@@ -1013,10 +1211,10 @@ class StudentViewSet(viewsets.ModelViewSet):
     def delete_all(self, request):
         user = request.user
         is_advisor = (user.role == 'staff' and hasattr(user, 'staff') and user.staff.staff_type == 'Advisor')
-        if user.role != 'hod' and not is_advisor:
-            return Response({'detail': 'Only Advisors and HODs can bulk delete students.'}, status=status.HTTP_403_FORBIDDEN)
+        if user.role not in ['hod', 'dean', 'principal', 'admin'] and not is_advisor:
+            return Response({'detail': 'Only Advisors, HODs, Deans, and Principals can bulk delete students.'}, status=status.HTTP_403_FORBIDDEN)
 
-        if not user.department:
+        if user.role in ['hod', 'staff'] and not user.department:
             return Response({'detail': 'User has no department assigned.'}, status=status.HTTP_400_BAD_REQUEST)
 
         from accounts.models import Class
@@ -1040,105 +1238,157 @@ class StaffViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        queryset = Staff.objects.all()
-        # HOD can only see staff in their department
-        if self.request.user.role == 'hod' and self.request.user.department:
-            queryset = queryset.filter(user__department=self.request.user.department)
+        queryset = Staff.objects.all().select_related('user', 'user__department')
+        managed = self.request.user.get_managed_department_ids()
+        if managed is not None:
+            queryset = queryset.filter(user__department_id__in=managed)
+        dept_id = self.request.query_params.get('department')
+        if dept_id:
+            queryset = queryset.filter(user__department_id=dept_id)
         return queryset
 
     def perform_create(self, serializer):
-        if self.request.user.role == 'hod' and self.request.user.department:
-            serializer.validated_data['user']['department'] = self.request.user.department
+        user = self.request.user
+        from rest_framework.exceptions import PermissionDenied
+        if user.role not in ['hod', 'dean', 'principal', 'admin'] and not user.is_superuser:
+            raise PermissionDenied('Only HOD, Dean, Principal, or Admin can create staff.')
+        if user.role == 'hod' and user.department:
+            serializer.validated_data['user']['department'] = user.department
+        else:
+            dept = serializer.validated_data.get('user', {}).get('department') or user.department
+            if dept and not user.can_manage_department(dept.id):
+                raise PermissionDenied('Not authorized to add staff to this department.')
+            if dept:
+                serializer.validated_data['user']['department'] = dept
+        serializer.save()
+
+    def perform_update(self, serializer):
+        user = self.request.user
+        instance = self.get_object()
+        from rest_framework.exceptions import PermissionDenied
+        if user.role not in ['hod', 'dean', 'principal', 'admin'] and not user.is_superuser:
+            raise PermissionDenied('Not authorized to update staff.')
+        if not user.can_manage_department(instance.user.department_id):
+            raise PermissionDenied('Not authorized to update staff in this department.')
         serializer.save()
 
     def perform_destroy(self, instance):
+        user = self.request.user
+        from rest_framework.exceptions import PermissionDenied
+        if user.role not in ['hod', 'dean', 'principal', 'admin'] and not user.is_superuser:
+            raise PermissionDenied('Not authorized to delete staff.')
+        if not user.can_manage_department(instance.user.department_id):
+            raise PermissionDenied('Not authorized to delete staff in this department.')
         instance.user.delete()
 
 @api_view(['GET'])
 @permission_classes([permissions.IsAuthenticated])
 def api_hod_dashboard_stats(request):
-    if request.user.role != 'hod':
+    if request.user.role not in ['hod', 'dean', 'principal', 'admin'] and not request.user.is_superuser:
         return Response({'detail': 'Unauthorized'}, status=status.HTTP_403_FORBIDDEN)
-        
-    department = request.user.department
-    students = Student.objects.filter(user__department=department)
+
+    dept_param = request.query_params.get('department_id')
+    managed_depts = request.user.get_managed_department_ids()
+
+    if dept_param:
+        try:
+            dept_id = int(dept_param)
+        except ValueError:
+            return Response({'detail': 'Invalid department_id'}, status=status.HTTP_400_BAD_REQUEST)
+        if not request.user.can_manage_department(dept_id):
+            return Response({'detail': 'Unauthorized for this department'}, status=status.HTTP_403_FORBIDDEN)
+        target_dept_ids = {dept_id}
+    else:
+        target_dept_ids = managed_depts  # None means all departments
+
+    if target_dept_ids is None:
+        students = Student.objects.all()
+        staff_qs = Staff.objects.all()
+        all_classes = Class.objects.all().select_related('department')
+        depts_qs = Department.objects.all().order_by('name')
+    else:
+        students = Student.objects.filter(user__department_id__in=target_dept_ids)
+        staff_qs = Staff.objects.filter(user__department_id__in=target_dept_ids)
+        all_classes = Class.objects.filter(department_id__in=target_dept_ids).select_related('department')
+        depts_qs = Department.objects.filter(id__in=target_dept_ids).order_by('name')
+
     total_students = students.count()
-    total_staff = Staff.objects.filter(user__department=department).count()
-    
+    total_staff = staff_qs.count()
+
     import datetime
     today = datetime.date.today()
     from attendance.models import Attendance
     from leave.models import Leave
-    from accounts.models import Class
     from django.db.models import Count
-    
+
     present_students = Attendance.objects.filter(
-        student__in=students, 
-        date=today, 
+        student__in=students,
+        date=today,
         schedule__period=1,
         status='Present'
     ).count()
-    
+
     absent_students = Attendance.objects.filter(
-        student__in=students, 
-        date=today, 
+        student__in=students,
+        date=today,
         schedule__period=1,
         status='Absent'
     ).count()
-    
+
     od_students_today = Attendance.objects.filter(
-        student__in=students, 
-        date=today, 
+        student__in=students,
+        date=today,
         schedule__period=1,
         status='OD'
     ).count()
-    
+
     pending_leave_approvals = Leave.objects.filter(
-        student__in=students, 
-        leave_type='Leave', 
+        student__in=students,
+        leave_type='Leave',
         hod_approved='Pending'
     ).count()
-    
+
     pending_od_approvals = Leave.objects.filter(
-        student__in=students, 
-        leave_type='OD', 
+        student__in=students,
+        leave_type='OD',
         hod_approved='Pending'
     ).count()
-    
+
     # Pre-fetch all class-level stats for today period 1 in a single query
-    all_classes = Class.objects.filter(department=department)
     attendance_counts = Attendance.objects.filter(
         student__student_class__in=all_classes,
         date=today,
         schedule__period=1
     ).values('student__student_class_id', 'status').annotate(count=Count('id'))
-    
+
     class_stats = {cls.id: {'Present': 0, 'Absent': 0, 'OD': 0} for cls in all_classes}
     for item in attendance_counts:
         cls_id = item['student__student_class_id']
-        status = item['status']
+        att_status = item['status']
         count = item['count']
-        if cls_id in class_stats and status in class_stats[cls_id]:
-            class_stats[cls_id][status] = count
-            
+        if cls_id in class_stats and att_status in class_stats[cls_id]:
+            class_stats[cls_id][att_status] = count
+
     year_stats = []
     for y in [1, 2, 3, 4]:
         classes_in_year = [cls for cls in all_classes if cls.year == y]
-        
+
         y_present = sum(class_stats[cls.id]['Present'] for cls in classes_in_year)
         y_absent = sum(class_stats[cls.id]['Absent'] for cls in classes_in_year)
         y_od = sum(class_stats[cls.id]['OD'] for cls in classes_in_year)
-        
+
         classes_data = []
         for cls in classes_in_year:
             classes_data.append({
                 'class_id': cls.id,
                 'class_name': str(cls),
+                'department_id': cls.department_id,
+                'department_name': cls.department.name if cls.department else '',
                 'present': class_stats[cls.id]['Present'],
                 'absent': class_stats[cls.id]['Absent'],
                 'od': class_stats[cls.id]['OD']
             })
-            
+
         year_stats.append({
             'year': y,
             'present': y_present,
@@ -1146,7 +1396,47 @@ def api_hod_dashboard_stats(request):
             'od': y_od,
             'classes': classes_data
         })
-        
+
+    # Department-wise summary (useful for Dean with multiple depts & Principal)
+    dept_student_counts = dict(
+        students.values('user__department_id').annotate(c=Count('user_id')).values_list('user__department_id', 'c')
+    )
+    dept_staff_counts = dict(
+        staff_qs.values('user__department_id').annotate(c=Count('user_id')).values_list('user__department_id', 'c')
+    )
+    dept_class_counts = {}
+    for cls in all_classes:
+        dept_class_counts[cls.department_id] = dept_class_counts.get(cls.department_id, 0) + 1
+
+    department_stats = []
+    for d in depts_qs:
+        d_classes = [cls for cls in all_classes if cls.department_id == d.id]
+        department_stats.append({
+            'department_id': d.id,
+            'department_name': d.name,
+            'total_students': dept_student_counts.get(d.id, 0),
+            'total_staff': dept_staff_counts.get(d.id, 0),
+            'total_classes': dept_class_counts.get(d.id, 0),
+            'present': sum(class_stats[cls.id]['Present'] for cls in d_classes),
+            'absent': sum(class_stats[cls.id]['Absent'] for cls in d_classes),
+            'od': sum(class_stats[cls.id]['OD'] for cls in d_classes),
+        })
+
+    extra_counts = {}
+    if request.user.role in ['principal', 'admin'] or request.user.is_superuser:
+        extra_counts = {
+            'total_departments': Department.objects.count(),
+            'total_deans': User.objects.filter(role='dean').count(),
+            'total_hods': User.objects.filter(role='hod').count(),
+            'total_classes': all_classes.count(),
+        }
+    elif request.user.role == 'dean':
+        extra_counts = {
+            'total_departments': len(target_dept_ids) if target_dept_ids is not None else Department.objects.count(),
+            'total_hods': request.user.managed_hods.count(),
+            'total_classes': all_classes.count(),
+        }
+
     return Response({
         'total_students': total_students,
         'total_staff': total_staff,
@@ -1156,6 +1446,8 @@ def api_hod_dashboard_stats(request):
         'pending_leave_approvals': pending_leave_approvals,
         'pending_od_approvals': pending_od_approvals,
         'year_stats': year_stats,
+        'department_stats': department_stats,
+        **extra_counts,
     })
 
 
@@ -1192,15 +1484,17 @@ def api_advisor_live_attendance(request):
 @api_view(['GET'])
 @permission_classes([permissions.IsAuthenticated])
 def api_hod_morning_attendance(request):
-    if request.user.role != 'hod':
+    if request.user.role not in ['hod', 'dean', 'principal', 'admin'] and not request.user.is_superuser:
         return Response({'detail': 'Unauthorized'}, status=status.HTTP_403_FORBIDDEN)
-        
+
     class_id = request.query_params.get('class_id')
     if class_id:
         from accounts.models import Class
         from accounts.utils import get_live_class_attendance_matrix
         from django.shortcuts import get_object_or_404
-        target_class = get_object_or_404(Class, id=class_id, department=request.user.department)
+        target_class = get_object_or_404(Class, id=class_id)
+        if not request.user.can_manage_department(target_class.department_id):
+            return Response({'detail': 'Unauthorized for this class.'}, status=status.HTTP_403_FORBIDDEN)
         matrix = get_live_class_attendance_matrix(target_class)
         scheds = []
         for s in matrix['schedules']:
@@ -1219,17 +1513,31 @@ def api_hod_morning_attendance(request):
         matrix['class_section'] = target_class.section
         matrix['date'] = matrix['date'].strftime('%Y-%m-%d')
         return Response(matrix)
-        
+
     from accounts.models import Class, Student
     from attendance.models import Attendance
     import datetime
-    
+    from django.db.models import Count
+
     today = datetime.date.today()
-    classes = Class.objects.filter(department=request.user.department).select_related('advisor')
-    
+    managed = request.user.get_managed_department_ids()
+    classes = Class.objects.all().select_related('advisor', 'department')
+    if managed is not None:
+        classes = classes.filter(department_id__in=managed)
+
+    dept_param = request.query_params.get('department_id')
+    if dept_param:
+        try:
+            dept_id = int(dept_param)
+        except ValueError:
+            return Response({'detail': 'Invalid department_id'}, status=status.HTTP_400_BAD_REQUEST)
+        if not request.user.can_manage_department(dept_id):
+            return Response({'detail': 'Unauthorized for this department.'}, status=status.HTTP_403_FORBIDDEN)
+        classes = classes.filter(department_id=dept_id)
+
     student_counts = Student.objects.filter(student_class__in=classes).values('student_class_id').annotate(count=Count('user_id'))
     att_counts = Attendance.objects.filter(student__student_class__in=classes, date=today, schedule__period=1).values('student__student_class_id', 'status').annotate(count=Count('id'))
-    
+
     student_count_map = {item['student_class_id']: item['count'] for item in student_counts}
     att_count_map = {}
     for item in att_counts:
@@ -1250,12 +1558,14 @@ def api_hod_morning_attendance(request):
             'class_name': c.name,
             'year': c.year,
             'section': c.section,
+            'department_id': c.department_id,
+            'department_name': c.department.name if c.department else '',
             'total_students': total_students,
             'present_count': c_att.get('Present', 0),
             'absent_count': c_att.get('Absent', 0),
             'od_count': c_att.get('OD', 0),
             'advisor_name': advisor_name
         })
-        
+
     return Response(result)
 

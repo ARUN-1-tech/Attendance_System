@@ -23,6 +23,8 @@ const Sidebar = ({ activeTab, setActiveTab, mobileOpen, setMobileOpen }) => {
       case 'student': return { bg: '#EEF2FF', text: '#4F46E5', border: '#C7D2FE' };
       case 'staff': return { bg: '#ECFDF5', text: '#059669', border: '#A7F3D0' };
       case 'hod': return { bg: '#FEF3C7', text: '#D97706', border: '#FDE68A' };
+      case 'dean': return { bg: '#F3E8FF', text: '#7C3AED', border: '#DDD6FE' };
+      case 'principal': return { bg: '#E0F2FE', text: '#0369A1', border: '#BAE6FD' };
       default: return { bg: '#F3F4F6', text: '#374151', border: '#E5E7EB' };
     }
   };
@@ -178,6 +180,107 @@ const Sidebar = ({ activeTab, setActiveTab, mobileOpen, setMobileOpen }) => {
           >
             <CheckSquare size={19} />
             <span>Leave Approvals</span>
+          </div>
+          <div 
+            className={`nav-item ${activeTab === 'reports' ? 'active' : ''}`}
+            onClick={() => handleTabClick('reports')}
+          >
+            <Download size={19} />
+            <span>Reports</span>
+          </div>
+          <div 
+            className={`nav-item ${activeTab === 'profile' ? 'active' : ''}`}
+            onClick={() => handleTabClick('profile')}
+          >
+            <User size={19} />
+            <span>Profile</span>
+          </div>
+        </>
+      );
+    } else if (user.role === 'dean') {
+      return (
+        <>
+          <div 
+            className={`nav-item ${activeTab === 'dashboard' ? 'active' : ''}`}
+            onClick={() => handleTabClick('dashboard')}
+          >
+            <LayoutDashboard size={19} />
+            <span>Dean Dashboard</span>
+          </div>
+          <div 
+            className={`nav-item ${activeTab === 'hods' ? 'active' : ''}`}
+            onClick={() => handleTabClick('hods')}
+          >
+            <ShieldCheck size={19} />
+            <span>Manage HODs</span>
+          </div>
+          <div 
+            className={`nav-item ${activeTab === 'staff' ? 'active' : ''}`}
+            onClick={() => handleTabClick('staff')}
+          >
+            <Users size={19} />
+            <span>Manage Staff</span>
+          </div>
+          <div 
+            className={`nav-item ${activeTab === 'classes' ? 'active' : ''}`}
+            onClick={() => handleTabClick('classes')}
+          >
+            <Calendar size={19} />
+            <span>Manage Classes</span>
+          </div>
+          <div 
+            className={`nav-item ${activeTab === 'approvals' ? 'active' : ''}`}
+            onClick={() => handleTabClick('approvals')}
+          >
+            <CheckSquare size={19} />
+            <span>Leave Approvals</span>
+          </div>
+          <div 
+            className={`nav-item ${activeTab === 'reports' ? 'active' : ''}`}
+            onClick={() => handleTabClick('reports')}
+          >
+            <Download size={19} />
+            <span>Reports</span>
+          </div>
+          <div 
+            className={`nav-item ${activeTab === 'profile' ? 'active' : ''}`}
+            onClick={() => handleTabClick('profile')}
+          >
+            <User size={19} />
+            <span>Profile</span>
+          </div>
+        </>
+      );
+    } else if (user.role === 'principal') {
+      return (
+        <>
+          <div 
+            className={`nav-item ${activeTab === 'dashboard' ? 'active' : ''}`}
+            onClick={() => handleTabClick('dashboard')}
+          >
+            <LayoutDashboard size={19} />
+            <span>Principal Dashboard</span>
+          </div>
+          <div 
+            className={`nav-item ${activeTab === 'monitor' ? 'active' : ''}`}
+            onClick={() => handleTabClick('monitor')}
+          >
+            <Calendar size={19} />
+            <span>Class Monitor</span>
+          </div>
+          <div 
+            className={`nav-item ${activeTab === 'deans' ? 'active' : ''}`}
+            onClick={() => handleTabClick('deans')}
+          >
+            <ShieldCheck size={19} />
+            <span>Manage Deans</span>
+          </div>
+          <div 
+            className={`nav-item ${activeTab === 'hods' ? 'active' : ''}`}
+            onClick={() => handleTabClick('hods')}
+          >
+            <Users size={19} />
+            <span>Manage HODs</span>
           </div>
           <div 
             className={`nav-item ${activeTab === 'reports' ? 'active' : ''}`}

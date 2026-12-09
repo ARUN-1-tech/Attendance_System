@@ -1012,7 +1012,7 @@ const HODDashboard = ({ activeTab, setActiveTab }) => {
     return (
       <div>
         <div className="header">
-          <h1>HOD Analytics Dashboard</h1>
+          <h1>{user?.role === 'dean' ? 'Dean Analytics Dashboard' : 'HOD Analytics Dashboard'}</h1>
         </div>
 
         {statsLoading ? (
