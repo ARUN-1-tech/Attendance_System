@@ -215,27 +215,6 @@ const Sidebar = ({ activeTab, setActiveTab, mobileOpen, setMobileOpen }) => {
             <span>Manage HODs</span>
           </div>
           <div 
-            className={`nav-item ${activeTab === 'staff' ? 'active' : ''}`}
-            onClick={() => handleTabClick('staff')}
-          >
-            <Users size={19} />
-            <span>Manage Staff</span>
-          </div>
-          <div 
-            className={`nav-item ${activeTab === 'classes' ? 'active' : ''}`}
-            onClick={() => handleTabClick('classes')}
-          >
-            <Calendar size={19} />
-            <span>Manage Classes</span>
-          </div>
-          <div 
-            className={`nav-item ${activeTab === 'approvals' ? 'active' : ''}`}
-            onClick={() => handleTabClick('approvals')}
-          >
-            <CheckSquare size={19} />
-            <span>Leave Approvals</span>
-          </div>
-          <div 
             className={`nav-item ${activeTab === 'reports' ? 'active' : ''}`}
             onClick={() => handleTabClick('reports')}
           >

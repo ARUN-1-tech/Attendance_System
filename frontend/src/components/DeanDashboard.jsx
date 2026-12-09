@@ -352,7 +352,8 @@ const DeanDashboard = ({ activeTab, setActiveTab }) => {
     );
   }
 
-  return <HODDashboard activeTab={activeTab} setActiveTab={setActiveTab} />;
+  const allowedDeanTab = ['dashboard', 'reports'].includes(activeTab) ? activeTab : 'dashboard';
+  return <HODDashboard activeTab={allowedDeanTab} setActiveTab={setActiveTab} />;
 };
 
 export default DeanDashboard;
