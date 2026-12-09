@@ -69,12 +69,23 @@ class ErrorBoundary extends Component {
 
 const MainPortal = () => {
   const { user, loading, checkAuth } = useAuth();
-  const [activeTab, setActiveTab] = useState('dashboard');
+  const [activeTab, setActiveTabState] = useState('dashboard');
+  const [transitionClass, setTransitionClass] = useState('page-transition-in');
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  const setActiveTab = (nextTab) => {
+    if (nextTab === activeTab) return;
+    setTransitionClass('page-transition-out');
+    setTimeout(() => {
+      setActiveTabState(nextTab);
+      setTransitionClass('page-transition-in');
+    }, 140);
+  };
 
   // Reset tab to default when user changes/logs out
   useEffect(() => {
-    setActiveTab('dashboard');
+    setActiveTabState('dashboard');
+    setTransitionClass('page-transition-in');
   }, [user?.username]);
 
   // Poll auth details every 15 seconds for students to update logout availability dynamically
@@ -94,83 +105,113 @@ const MainPortal = () => {
         alignItems: 'center',
         justifyContent: 'center',
         minHeight: '100vh',
-        backgroundColor: 'var(--bg-primary)',
-        color: 'var(--text-primary)',
+        backgroundColor: '#F8FAFC',
+        color: '#0F172A',
         flexDirection: 'column',
-        gap: '20px'
+        gap: '28px',
+        position: 'relative',
+        overflow: 'hidden'
       }}>
-        {/* Dual Non-Joining Counter-Rotating Orbital Spinner */}
-        <div style={{ position: 'relative', width: '76px', height: '76px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          {/* Outer Clockwise Sapphire Blue Arc */}
+        {/* Ambient Liquid Mesh Glow */}
+        <div style={{
+          position: 'absolute',
+          width: '340px',
+          height: '340px',
+          borderRadius: '50%',
+          background: 'radial-gradient(circle, rgba(79, 70, 229, 0.14) 0%, rgba(124, 58, 237, 0.08) 45%, transparent 70%)',
+          filter: 'blur(40px)',
+          animation: 'loginOrbFloat 6s ease-in-out infinite',
+          pointerEvents: 'none'
+        }} />
+
+        {/* Premium Liquid Morphing Orb */}
+        <div style={{ position: 'relative', width: '104px', height: '104px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          {/* Outer Liquid Ripple */}
           <div style={{
             position: 'absolute',
-            width: '76px',
-            height: '76px',
+            inset: '-8px',
             borderRadius: '50%',
-            border: '4px solid transparent',
-            borderTop: '4px solid #1D4ED8',
-            borderRight: '4px solid #1D4ED8',
-            filter: 'drop-shadow(0 0 8px rgba(29, 78, 216, 0.4))',
-            animation: 'spinClockwise 1.1s cubic-bezier(0.5, 0.1, 0.5, 0.9) infinite'
+            border: '2px solid rgba(79, 70, 229, 0.25)',
+            animation: 'liquidRipple 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite'
           }} />
 
-          {/* Inner Counter-Clockwise Amber Gold Arc */}
+          {/* Morphing Frosted Liquid Vessel */}
           <div style={{
-            position: 'absolute',
-            width: '52px',
-            height: '52px',
-            borderRadius: '50%',
-            border: '4px solid transparent',
-            borderBottom: '4px solid #F59E0B',
-            borderLeft: '4px solid #F59E0B',
-            filter: 'drop-shadow(0 0 8px rgba(245, 158, 11, 0.5))',
-            animation: 'spinCounterClockwise 0.85s cubic-bezier(0.5, 0.1, 0.5, 0.9) infinite'
-          }} />
-
-          {/* Center Pulsing NGP IT Emblem Core */}
-          <div style={{
-            width: '28px',
-            height: '28px',
-            borderRadius: '8px',
-            background: 'linear-gradient(135deg, #1D4ED8 0%, #0F2537 100%)',
-            color: '#F59E0B',
-            fontWeight: '900',
-            fontSize: '10px',
+            position: 'relative',
+            width: '96px',
+            height: '96px',
+            backgroundColor: 'rgba(255, 255, 255, 0.85)',
+            border: '2px solid rgba(255, 255, 255, 0.95)',
+            boxShadow: '0 16px 36px -8px rgba(79, 70, 229, 0.28), inset 0 2px 8px rgba(255, 255, 255, 0.9)',
+            overflow: 'hidden',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            boxShadow: '0 0 12px rgba(29, 78, 216, 0.3)',
-            animation: 'pulseCore 1.8s ease-in-out infinite'
+            animation: 'liquidMorph 5.5s ease-in-out infinite'
           }}>
-            NGP
+            {/* Animated Liquid Wave Layer 1 */}
+            <div style={{
+              position: 'absolute',
+              bottom: '-45%',
+              left: '-50%',
+              width: '200%',
+              height: '110%',
+              borderRadius: '38%',
+              background: 'linear-gradient(135deg, rgba(79, 70, 229, 0.85) 0%, rgba(124, 58, 237, 0.85) 100%)',
+              animation: 'liquidWaveSlide 4s linear infinite'
+            }} />
+            {/* Animated Liquid Wave Layer 2 */}
+            <div style={{
+              position: 'absolute',
+              bottom: '-52%',
+              left: '-45%',
+              width: '200%',
+              height: '110%',
+              borderRadius: '42%',
+              background: 'linear-gradient(135deg, rgba(2, 132, 199, 0.55) 0%, rgba(79, 70, 229, 0.65) 100%)',
+              animation: 'liquidWaveSlide 6s linear infinite reverse'
+            }} />
+
+            {/* Center Floating NGP Emblem */}
+            <div style={{
+              position: 'relative',
+              zIndex: 2,
+              width: '40px',
+              height: '40px',
+              borderRadius: '12px',
+              background: 'rgba(255, 255, 255, 0.94)',
+              color: '#4F46E5',
+              fontWeight: '900',
+              fontSize: '13px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              boxShadow: '0 4px 12px rgba(15, 23, 42, 0.14)',
+              letterSpacing: '-0.03em'
+            }}>
+              NGP
+            </div>
           </div>
         </div>
 
-        <div style={{ textAlign: 'center' }}>
-          <div style={{ fontSize: '17px', fontWeight: '800', color: 'var(--ngp-navy-header)', letterSpacing: '-0.02em' }}>Dr. NGP Institute of Technology</div>
-          <span style={{ fontSize: '13px', fontWeight: '600', color: 'var(--text-muted)' }}>Loading ERP Portal...</span>
+        <div style={{ textAlign: 'center', position: 'relative', zIndex: 2 }}>
+          <div style={{ fontSize: '18px', fontWeight: '800', color: '#0F172A', letterSpacing: '-0.02em', marginBottom: '4px' }}>
+            Dr. NGP Institute of Technology
+          </div>
+          <span style={{ fontSize: '13px', fontWeight: '600', color: '#64748B' }}>
+            Preparing Your Workspace...
+          </span>
         </div>
-
-        <style dangerouslySetInnerHTML={{__html: `
-          @keyframes spinClockwise {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
-          }
-          @keyframes spinCounterClockwise {
-            0% { transform: rotate(360deg); }
-            100% { transform: rotate(0deg); }
-          }
-          @keyframes pulseCore {
-            0%, 100% { transform: scale(1); opacity: 0.95; }
-            50% { transform: scale(1.1); opacity: 1; filter: drop-shadow(0 0 8px rgba(245, 158, 11, 0.7)); }
-          }
-        `}} />
       </div>
     );
   }
 
   if (!user) {
-    return <Login />;
+    return (
+      <div className="page-transition-in">
+        <Login />
+      </div>
+    );
   }
 
   const renderDashboard = () => {
@@ -274,7 +315,9 @@ const MainPortal = () => {
         setMobileOpen={setMobileOpen} 
       />
       <main className="main-content">
-        {renderDashboard()}
+        <div key={`${user.role}-${activeTab}`} className={transitionClass}>
+          {renderDashboard()}
+        </div>
       </main>
     </div>
   );

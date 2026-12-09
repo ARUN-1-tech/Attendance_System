@@ -195,26 +195,75 @@ const Login = () => {
         </div>
       </div>
 
-      {/* RIGHT COLUMN: Ultra-Clean Form */}
-      <div className="login-form-panel">
-        <div className="card animated-card" style={{
+      {/* RIGHT COLUMN: Ultra-Clean Animated Glass Form */}
+      <div className="login-form-panel" style={{
+        position: 'relative',
+        overflow: 'hidden',
+        backgroundColor: '#F8FAFC',
+        backgroundImage: 'radial-gradient(rgba(203, 213, 225, 0.22) 1px, transparent 1px)',
+        backgroundSize: '24px 24px'
+      }}>
+        {/* Floating Ambient Pastel Orbs */}
+        <div style={{
+          position: 'absolute',
+          top: '-80px',
+          right: '-60px',
+          width: '320px',
+          height: '320px',
+          borderRadius: '50%',
+          background: 'radial-gradient(circle, rgba(79, 70, 229, 0.16) 0%, transparent 70%)',
+          filter: 'blur(40px)',
+          animation: 'loginOrbFloat 8s ease-in-out infinite',
+          pointerEvents: 'none'
+        }} />
+        <div style={{
+          position: 'absolute',
+          bottom: '-90px',
+          left: '-70px',
+          width: '340px',
+          height: '340px',
+          borderRadius: '50%',
+          background: 'radial-gradient(circle, rgba(2, 132, 199, 0.14) 0%, transparent 70%)',
+          filter: 'blur(45px)',
+          animation: 'loginOrbFloat 10s ease-in-out infinite reverse',
+          pointerEvents: 'none'
+        }} />
+        <div style={{
+          position: 'absolute',
+          top: '45%',
+          left: '50%',
+          width: '260px',
+          height: '260px',
+          borderRadius: '50%',
+          background: 'radial-gradient(circle, rgba(124, 58, 237, 0.10) 0%, transparent 70%)',
+          filter: 'blur(50px)',
+          animation: 'loginOrbFloat 12s ease-in-out infinite',
+          pointerEvents: 'none'
+        }} />
+
+        <div className="card login-card-animated" style={{
           width: '100%',
-          maxWidth: '420px',
-          padding: '36px 32px',
-          boxShadow: '0 20px 40px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(0, 0, 0, 0.05)',
-          border: '1px solid rgba(226, 232, 240, 0.8)',
-          borderRadius: '20px',
-          backgroundColor: '#FFFFFF'
+          maxWidth: '430px',
+          padding: '38px 34px',
+          boxShadow: '0 24px 48px -12px rgba(15, 23, 42, 0.10), 0 8px 20px -4px rgba(79, 70, 229, 0.08)',
+          border: '1px solid rgba(15, 23, 42, 0.06)',
+          borderTop: '1px solid #FFFFFF',
+          borderRadius: '24px',
+          backgroundColor: 'rgba(255, 255, 255, 0.86)',
+          backdropFilter: 'blur(24px) saturate(180%)',
+          WebkitBackdropFilter: 'blur(24px) saturate(180%)',
+          position: 'relative',
+          zIndex: 2
         }}>
-          <div style={{ textAlign: 'center', marginBottom: '24px' }}>
-            <span className="ngp-header-badge" style={{ marginBottom: '10px', display: 'inline-flex' }}>
+          <div className="login-stagger-1" style={{ textAlign: 'center', marginBottom: '26px' }}>
+            <span className="ngp-header-badge" style={{ marginBottom: '12px', display: 'inline-flex', animation: 'antigravityFloat 6s ease-in-out infinite' }}>
               <ShieldCheck size={13} style={{ color: '#D97706' }} />
               Official ERP Portal
             </span>
-            <h2 style={{ fontSize: '24px', fontWeight: '800', color: 'var(--navy-header)', marginTop: '4px', marginBottom: '4px', letterSpacing: '-0.02em' }}>
+            <h2 style={{ fontSize: '25px', fontWeight: '800', color: '#0F172A', marginTop: '4px', marginBottom: '6px', letterSpacing: '-0.02em' }}>
               Portal Sign In
             </h2>
-            <p style={{ color: 'var(--text-muted)', fontSize: '13.5px', fontWeight: '500' }}>
+            <p style={{ color: '#64748B', fontSize: '13.5px', fontWeight: '500' }}>
               Access Student, Faculty & Management Dashboards
             </p>
           </div>
@@ -236,7 +285,7 @@ const Login = () => {
           )}
 
           <form onSubmit={handleSubmit}>
-            <div className="form-group" style={{ marginBottom: '18px' }}>
+            <div className="form-group login-stagger-2" style={{ marginBottom: '18px' }}>
               <label className="form-label" htmlFor="username" style={{ fontSize: '13px', fontWeight: '700' }}>Username / Register No</label>
               <div style={{ position: 'relative' }}>
                 <User size={18} style={{
@@ -259,7 +308,7 @@ const Login = () => {
               </div>
             </div>
 
-            <div className="form-group" style={{ marginBottom: '26px' }}>
+            <div className="form-group login-stagger-3" style={{ marginBottom: '26px' }}>
               <label className="form-label" htmlFor="password" style={{ fontSize: '13px', fontWeight: '700' }}>Password</label>
               <div style={{ position: 'relative' }}>
                 <Lock size={18} style={{
@@ -302,14 +351,13 @@ const Login = () => {
 
             <button
               type="submit"
-              className="btn btn-primary"
+              className="btn btn-primary login-stagger-4"
               style={{
                 width: '100%',
                 height: '48px',
                 fontSize: '14.5px',
                 fontWeight: '700',
-                borderRadius: 'var(--radius-sm)',
-                boxShadow: '0 4px 14px rgba(79, 70, 229, 0.35)'
+                borderRadius: 'var(--radius-pill)'
               }}
               disabled={submitting}
             >
