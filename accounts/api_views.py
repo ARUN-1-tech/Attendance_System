@@ -1602,10 +1602,13 @@ def api_system_reset(request):
             'leaves': Leave.objects.all().delete()[0],
             'schedules': Schedule.objects.all().delete()[0],
             'subjects': Subject.objects.all().delete()[0],
+            'classes': Class.objects.all().delete()[0],
+            'departments': Department.objects.all().delete()[0],
+            'users': User.objects.exclude(Q(role='principal') | Q(id=user.id)).delete()[0],
         }
 
     return Response({
-        'detail': 'System data reset successfully. All users, departments, and classes have been preserved.',
+        'detail': 'System reset complete. All data and non-Principal users have been deleted.',
         'deleted': deleted_counts,
     }, status=status.HTTP_200_OK)
 

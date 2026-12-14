@@ -183,11 +183,7 @@ class DeanPrincipalHierarchyTestCase(TestCase):
         res_bad_conf = self.client.post('/api/system/reset/', {'password': 'Principal@123', 'confirmation': 'NO'}, format='json')
         self.assertEqual(res_bad_conf.status_code, 400)
 
-        # Principal with valid password and RESET deletes operational data, preserves users/depts/classes
-        user_count_before = User.objects.count()
-        dept_count_before = Department.objects.count()
-        class_count_before = Class.objects.count()
-
+        # Principal with valid password and RESET deletes all operational data and non-principal users
         res_ok = self.client.post('/api/system/reset/', {'password': 'Principal@123', 'confirmation': 'RESET'}, format='json')
         self.assertEqual(res_ok.status_code, 200)
         self.assertEqual(Attendance.objects.count(), 0)
@@ -196,7 +192,9 @@ class DeanPrincipalHierarchyTestCase(TestCase):
         self.assertEqual(Leave.objects.count(), 0)
         self.assertEqual(Schedule.objects.count(), 0)
         self.assertEqual(Subject.objects.count(), 0)
+        self.assertEqual(Class.objects.count(), 0)
+        self.assertEqual(Department.objects.count(), 0)
 
-        self.assertEqual(User.objects.count(), user_count_before)
-        self.assertEqual(Department.objects.count(), dept_count_before)
-        self.assertEqual(Class.objects.count(), class_count_before)
+        # Only principal user(s) remain
+        self.assertEqual(User.objects.exclude(role='principal').count(), 0)
+        self.assertTrue(User.objects.filter(username='principal', role='principal').exists())

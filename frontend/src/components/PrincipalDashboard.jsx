@@ -376,7 +376,7 @@ const PrincipalDashboard = ({ activeTab, setActiveTab }) => {
       });
       const d = res.deleted || {};
       showSuccess(
-        `System reset complete (users preserved). Deleted: ${d.attendances ?? 0} attendances, ${d.subjects ?? 0} subjects, ${d.schedules ?? 0} schedules, ${d.leaves ?? 0} leaves, ${d.otps ?? 0} OTPs, ${d.period_locks ?? 0} period locks.`
+        `System reset complete (only Principal preserved). Deleted: ${d.users ?? 0} user records, ${d.attendances ?? 0} attendances, ${d.subjects ?? 0} subjects, ${d.schedules ?? 0} schedules, ${d.leaves ?? 0} leaves, ${d.classes ?? 0} classes, ${d.departments ?? 0} departments.`
       );
       setSystemResetOpen(false);
       setSystemResetPassword('');
@@ -616,9 +616,9 @@ const PrincipalDashboard = ({ activeTab, setActiveTab }) => {
               </div>
 
               <div style={{ padding: '12px 14px', borderRadius: '12px', backgroundColor: '#FFF1F2', border: '1px solid #FECDD3', fontSize: '13px', color: '#9F1239', marginBottom: '16px', lineHeight: '1.5' }}>
-                <strong>This permanently deletes:</strong> all Attendances, OTP sessions, Period Locks, Leaves &amp; ODs, Timetable Schedules, and Subjects.
+                <strong>This permanently deletes:</strong> all Students, Staff, HODs, Deans, Attendances, OTP sessions, Period Locks, Leaves &amp; ODs, Timetable Schedules, Subjects, Classes, and Departments.
                 <br />
-                <strong>Preserved:</strong> All User accounts (Principal, Deans, HODs, Staff, Students), Departments, and Classes.
+                <strong>Preserved:</strong> Only Principal account(s).
               </div>
 
               {systemResetError && (
@@ -1124,9 +1124,9 @@ const PrincipalDashboard = ({ activeTab, setActiveTab }) => {
               </div>
 
               <div style={{ padding: '12px 14px', borderRadius: '12px', backgroundColor: '#FFF1F2', border: '1px solid #FECDD3', fontSize: '13px', color: '#9F1239', marginBottom: '16px', lineHeight: '1.5' }}>
-                <strong>This permanently deletes:</strong> all Attendances, OTP sessions, Period Locks, Leaves &amp; ODs, Timetable Schedules, and Subjects.
+                <strong>This permanently deletes:</strong> all Students, Staff, HODs, Deans, Attendances, OTP sessions, Period Locks, Leaves &amp; ODs, Timetable Schedules, Subjects, Classes, and Departments.
                 <br />
-                <strong>Preserved:</strong> All User accounts (Principal, Deans, HODs, Staff, Students), Departments, and Classes.
+                <strong>Preserved:</strong> Only Principal account(s).
               </div>
 
               {systemResetError && (
@@ -1382,9 +1382,9 @@ const PrincipalDashboard = ({ activeTab, setActiveTab }) => {
               </div>
 
               <div style={{ padding: '12px 14px', borderRadius: '12px', backgroundColor: '#FFF1F2', border: '1px solid #FECDD3', fontSize: '13px', color: '#9F1239', marginBottom: '16px', lineHeight: '1.5' }}>
-                <strong>This permanently deletes:</strong> all Attendances, OTP sessions, Period Locks, Leaves &amp; ODs, Timetable Schedules, and Subjects.
+                <strong>This permanently deletes:</strong> all Students, Staff, HODs, Deans, Attendances, OTP sessions, Period Locks, Leaves &amp; ODs, Timetable Schedules, Subjects, Classes, and Departments.
                 <br />
-                <strong>Preserved:</strong> All User accounts (Principal, Deans, HODs, Staff, Students), Departments, and Classes.
+                <strong>Preserved:</strong> Only Principal account(s).
               </div>
 
               {systemResetError && (
