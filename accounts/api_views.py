@@ -1569,3 +1569,43 @@ def api_hod_morning_attendance(request):
 
     return Response(result)
 
+
+@api_view(['POST'])
+@permission_classes([permissions.IsAuthenticated])
+def api_system_reset(request):
+    user = request.user
+    if user.role not in ['principal', 'admin'] and not user.is_superuser:
+        return Response({'detail': 'Only Principal or Admin can perform a system reset.'}, status=status.HTTP_403_FORBIDDEN)
+
+    password = request.data.get('password')
+    confirmation = request.data.get('confirmation')
+
+    if not password:
+        return Response({'detail': 'Password is required to authorize system reset.'}, status=status.HTTP_400_BAD_REQUEST)
+
+    if not user.check_password(password):
+        return Response({'detail': 'Incorrect password. System reset aborted.'}, status=status.HTTP_403_FORBIDDEN)
+
+    if confirmation != 'RESET':
+        return Response({'detail': 'Please type RESET to confirm.'}, status=status.HTTP_400_BAD_REQUEST)
+
+    from django.db import transaction
+    from attendance.models import Attendance, OTP, PeriodLock
+    from leave.models import Leave
+    from timetable.models import Schedule
+
+    with transaction.atomic():
+        deleted_counts = {
+            'attendances': Attendance.objects.all().delete()[0],
+            'otps': OTP.objects.all().delete()[0],
+            'period_locks': PeriodLock.objects.all().delete()[0],
+            'leaves': Leave.objects.all().delete()[0],
+            'schedules': Schedule.objects.all().delete()[0],
+            'subjects': Subject.objects.all().delete()[0],
+        }
+
+    return Response({
+        'detail': 'System data reset successfully. All users, departments, and classes have been preserved.',
+        'deleted': deleted_counts,
+    }, status=status.HTTP_200_OK)
+

@@ -149,3 +149,54 @@ class DeanPrincipalHierarchyTestCase(TestCase):
         self.assertEqual(res_create_dean.status_code, 403)
         res_create_prin = self.client.post('/api/users/', {'username': 'prin2', 'password': '123', 'role': 'principal'}, format='json')
         self.assertEqual(res_create_prin.status_code, 403)
+
+    def test_system_reset_requires_principal_and_password_and_preserves_users(self):
+        import datetime
+        from accounts.models import Subject
+        from timetable.models import Schedule
+        from attendance.models import Attendance, OTP, PeriodLock
+        from leave.models import Leave
+
+        subj = Subject.objects.create(name='Algorithms', code='CS101', department=self.dept_cse, student_class=self.class_cse)
+        sched = Schedule.objects.create(
+            day='Monday', period=1, subject=subj, student_class=self.class_cse,
+            start_time=datetime.time(9, 0), end_time=datetime.time(9, 50)
+        )
+        Attendance.objects.create(student=self.student_cse, schedule=sched, date=datetime.date.today(), status='Present')
+        OTP.objects.create(code='123456', schedule=sched, creator=self.hod_cse)
+        PeriodLock.objects.create(student_class=self.class_cse, subject=subj, date=datetime.date.today(), period=1, staff=self.hod_cse)
+        Leave.objects.create(student=self.student_cse, date=datetime.date.today(), leave_type='Leave', reason='Fever')
+
+        # Non-principal (Dean / HOD / Student) gets 403
+        self.client.force_authenticate(user=self.hod_cse)
+        res_hod = self.client.post('/api/system/reset/', {'password': 'pass123', 'confirmation': 'RESET'}, format='json')
+        self.assertEqual(res_hod.status_code, 403)
+
+        # Principal with wrong password gets 403
+        principal = User.objects.get(username='principal')
+        self.client.force_authenticate(user=principal)
+        res_bad_pw = self.client.post('/api/system/reset/', {'password': 'wrong', 'confirmation': 'RESET'}, format='json')
+        self.assertEqual(res_bad_pw.status_code, 403)
+        self.assertEqual(Attendance.objects.count(), 1)
+
+        # Principal with wrong confirmation gets 400
+        res_bad_conf = self.client.post('/api/system/reset/', {'password': 'Principal@123', 'confirmation': 'NO'}, format='json')
+        self.assertEqual(res_bad_conf.status_code, 400)
+
+        # Principal with valid password and RESET deletes operational data, preserves users/depts/classes
+        user_count_before = User.objects.count()
+        dept_count_before = Department.objects.count()
+        class_count_before = Class.objects.count()
+
+        res_ok = self.client.post('/api/system/reset/', {'password': 'Principal@123', 'confirmation': 'RESET'}, format='json')
+        self.assertEqual(res_ok.status_code, 200)
+        self.assertEqual(Attendance.objects.count(), 0)
+        self.assertEqual(OTP.objects.count(), 0)
+        self.assertEqual(PeriodLock.objects.count(), 0)
+        self.assertEqual(Leave.objects.count(), 0)
+        self.assertEqual(Schedule.objects.count(), 0)
+        self.assertEqual(Subject.objects.count(), 0)
+
+        self.assertEqual(User.objects.count(), user_count_before)
+        self.assertEqual(Department.objects.count(), dept_count_before)
+        self.assertEqual(Class.objects.count(), class_count_before)

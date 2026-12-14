@@ -6,7 +6,7 @@ from accounts.api_views import (
     DepartmentViewSet, ClassViewSet, SubjectViewSet,
     UserViewSet, StudentViewSet, StaffViewSet,
     api_hod_dashboard_stats, api_hod_morning_attendance,
-    api_advisor_live_attendance
+    api_advisor_live_attendance, api_system_reset
 )
 from timetable.api_views import ScheduleViewSet
 from attendance.api_views import (
@@ -49,6 +49,9 @@ urlpatterns = [
 
     # Staff Advisor Endpoints
     path('staff/advisor-live/', api_advisor_live_attendance, name='api_advisor_live_attendance'),
+
+    # System Reset Endpoint (Principal / Admin)
+    path('system/reset/', api_system_reset, name='api_system_reset'),
 
     # Viewsets router
     path('', include(router.urls)),

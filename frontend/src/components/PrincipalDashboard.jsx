@@ -3,7 +3,7 @@ import { api, downloadFile } from '../api';
 import ProfileTab from './ProfileTab';
 import {
   Users, UserCheck, ShieldAlert, Award, Building2, ShieldCheck,
-  Plus, Edit, Trash2, KeyRound, Eye, Download, Search, ArrowLeft, X, CheckSquare
+  Plus, Edit, Trash2, KeyRound, Eye, Download, Search, ArrowLeft, X, CheckSquare, RotateCcw
 } from 'lucide-react';
 
 const PrincipalDashboard = ({ activeTab, setActiveTab }) => {
@@ -62,6 +62,13 @@ const PrincipalDashboard = ({ activeTab, setActiveTab }) => {
   // Reset password modal
   const [resetTarget, setResetTarget] = useState(null);
   const [resetPasswordVal, setResetPasswordVal] = useState('');
+
+  // System Reset modal
+  const [systemResetOpen, setSystemResetOpen] = useState(false);
+  const [systemResetPassword, setSystemResetPassword] = useState('');
+  const [systemResetConfirm, setSystemResetConfirm] = useState('');
+  const [systemResetError, setSystemResetError] = useState('');
+  const [systemResetting, setSystemResetting] = useState(false);
 
   // Reports states
   const [classes, setClasses] = useState([]);
@@ -350,6 +357,38 @@ const PrincipalDashboard = ({ activeTab, setActiveTab }) => {
     }
   };
 
+  const handleSystemReset = async (e) => {
+    e.preventDefault();
+    setSystemResetError('');
+    if (systemResetConfirm.trim() !== 'RESET') {
+      setSystemResetError('Please type RESET in all caps to confirm.');
+      return;
+    }
+    if (!systemResetPassword) {
+      setSystemResetError('Please enter your password.');
+      return;
+    }
+    setSystemResetting(true);
+    try {
+      const res = await api.post('/api/system/reset/', {
+        password: systemResetPassword,
+        confirmation: systemResetConfirm.trim(),
+      });
+      const d = res.deleted || {};
+      showSuccess(
+        `System reset complete (users preserved). Deleted: ${d.attendances ?? 0} attendances, ${d.subjects ?? 0} subjects, ${d.schedules ?? 0} schedules, ${d.leaves ?? 0} leaves, ${d.otps ?? 0} OTPs, ${d.period_locks ?? 0} period locks.`
+      );
+      setSystemResetOpen(false);
+      setSystemResetPassword('');
+      setSystemResetConfirm('');
+      await fetchStats();
+    } catch (err) {
+      setSystemResetError(err.message || 'System reset failed.');
+    } finally {
+      setSystemResetting(false);
+    }
+  };
+
   const handleGenerateReport = async (e) => {
     e.preventDefault();
     setReportsLoading(true);
@@ -416,8 +455,20 @@ const PrincipalDashboard = ({ activeTab, setActiveTab }) => {
     const depts = stats?.department_stats || [];
     return (
       <div>
-        <div className="header">
+        <div className="header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
           <h1>Principal Institution Dashboard</h1>
+          <button
+            className="btn btn-danger"
+            onClick={() => {
+              setSystemResetPassword('');
+              setSystemResetConfirm('');
+              setSystemResetError('');
+              setSystemResetOpen(true);
+            }}
+          >
+            <RotateCcw size={16} />
+            <span>Reset System Data</span>
+          </button>
         </div>
         {renderFeedback()}
         {statsLoading ? (
@@ -544,6 +595,70 @@ const PrincipalDashboard = ({ activeTab, setActiveTab }) => {
                   </tbody>
                 </table>
               </div>
+            </div>
+          </div>
+        )}
+
+        {/* Secure System Reset Modal */}
+        {systemResetOpen && (
+          <div className="modal-overlay" style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.45)', backdropFilter: 'blur(6px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1100, padding: '16px' }}>
+            <div className="card" style={{ maxWidth: '480px', width: '100%' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <div style={{ padding: '8px', borderRadius: '10px', backgroundColor: 'var(--danger-light)', color: 'var(--danger)' }}>
+                    <ShieldAlert size={20} />
+                  </div>
+                  <h2 style={{ fontSize: '18px', fontWeight: '800', color: 'var(--danger)' }}>Secure System Reset</h2>
+                </div>
+                <button className="btn btn-secondary" style={{ padding: '6px' }} onClick={() => setSystemResetOpen(false)}>
+                  <X size={18} />
+                </button>
+              </div>
+
+              <div style={{ padding: '12px 14px', borderRadius: '12px', backgroundColor: '#FFF1F2', border: '1px solid #FECDD3', fontSize: '13px', color: '#9F1239', marginBottom: '16px', lineHeight: '1.5' }}>
+                <strong>This permanently deletes:</strong> all Attendances, OTP sessions, Period Locks, Leaves &amp; ODs, Timetable Schedules, and Subjects.
+                <br />
+                <strong>Preserved:</strong> All User accounts (Principal, Deans, HODs, Staff, Students), Departments, and Classes.
+              </div>
+
+              {systemResetError && (
+                <div style={{ padding: '10px 14px', borderRadius: '10px', backgroundColor: 'var(--danger-light)', color: 'var(--danger)', fontSize: '13px', fontWeight: '600', marginBottom: '14px' }}>
+                  {systemResetError}
+                </div>
+              )}
+
+              <form onSubmit={handleSystemReset}>
+                <div className="form-group">
+                  <label className="form-label">Type <code>RESET</code> to confirm *</label>
+                  <input
+                    type="text"
+                    className="input"
+                    placeholder="RESET"
+                    value={systemResetConfirm}
+                    onChange={(e) => setSystemResetConfirm(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Enter Your Password *</label>
+                  <input
+                    type="password"
+                    className="input"
+                    placeholder="Principal password"
+                    value={systemResetPassword}
+                    onChange={(e) => setSystemResetPassword(e.target.value)}
+                    required
+                  />
+                </div>
+                <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', marginTop: '16px' }}>
+                  <button type="button" className="btn btn-secondary" onClick={() => setSystemResetOpen(false)} disabled={systemResetting}>
+                    Cancel
+                  </button>
+                  <button type="submit" className="btn btn-danger" disabled={systemResetting}>
+                    {systemResetting ? 'Resetting...' : 'Confirm System Reset'}
+                  </button>
+                </div>
+              </form>
             </div>
           </div>
         )}
@@ -991,6 +1106,70 @@ const PrincipalDashboard = ({ activeTab, setActiveTab }) => {
             </div>
           </div>
         )}
+
+        {/* Secure System Reset Modal */}
+        {systemResetOpen && (
+          <div className="modal-overlay" style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.45)', backdropFilter: 'blur(6px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1100, padding: '16px' }}>
+            <div className="card" style={{ maxWidth: '480px', width: '100%' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <div style={{ padding: '8px', borderRadius: '10px', backgroundColor: 'var(--danger-light)', color: 'var(--danger)' }}>
+                    <ShieldAlert size={20} />
+                  </div>
+                  <h2 style={{ fontSize: '18px', fontWeight: '800', color: 'var(--danger)' }}>Secure System Reset</h2>
+                </div>
+                <button className="btn btn-secondary" style={{ padding: '6px' }} onClick={() => setSystemResetOpen(false)}>
+                  <X size={18} />
+                </button>
+              </div>
+
+              <div style={{ padding: '12px 14px', borderRadius: '12px', backgroundColor: '#FFF1F2', border: '1px solid #FECDD3', fontSize: '13px', color: '#9F1239', marginBottom: '16px', lineHeight: '1.5' }}>
+                <strong>This permanently deletes:</strong> all Attendances, OTP sessions, Period Locks, Leaves &amp; ODs, Timetable Schedules, and Subjects.
+                <br />
+                <strong>Preserved:</strong> All User accounts (Principal, Deans, HODs, Staff, Students), Departments, and Classes.
+              </div>
+
+              {systemResetError && (
+                <div style={{ padding: '10px 14px', borderRadius: '10px', backgroundColor: 'var(--danger-light)', color: 'var(--danger)', fontSize: '13px', fontWeight: '600', marginBottom: '14px' }}>
+                  {systemResetError}
+                </div>
+              )}
+
+              <form onSubmit={handleSystemReset}>
+                <div className="form-group">
+                  <label className="form-label">Type <code>RESET</code> to confirm *</label>
+                  <input
+                    type="text"
+                    className="input"
+                    placeholder="RESET"
+                    value={systemResetConfirm}
+                    onChange={(e) => setSystemResetConfirm(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Enter Your Password *</label>
+                  <input
+                    type="password"
+                    className="input"
+                    placeholder="Principal password"
+                    value={systemResetPassword}
+                    onChange={(e) => setSystemResetPassword(e.target.value)}
+                    required
+                  />
+                </div>
+                <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', marginTop: '16px' }}>
+                  <button type="button" className="btn btn-secondary" onClick={() => setSystemResetOpen(false)} disabled={systemResetting}>
+                    Cancel
+                  </button>
+                  <button type="submit" className="btn btn-danger" disabled={systemResetting}>
+                    {systemResetting ? 'Resetting...' : 'Confirm System Reset'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
       </div>
     );
   }
@@ -1180,6 +1359,70 @@ const PrincipalDashboard = ({ activeTab, setActiveTab }) => {
                 <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', marginTop: '16px' }}>
                   <button type="button" className="btn btn-secondary" onClick={() => setResetTarget(null)}>Cancel</button>
                   <button type="submit" className="btn btn-primary">Update Password</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {/* Secure System Reset Modal */}
+        {systemResetOpen && (
+          <div className="modal-overlay" style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.45)', backdropFilter: 'blur(6px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1100, padding: '16px' }}>
+            <div className="card" style={{ maxWidth: '480px', width: '100%' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <div style={{ padding: '8px', borderRadius: '10px', backgroundColor: 'var(--danger-light)', color: 'var(--danger)' }}>
+                    <ShieldAlert size={20} />
+                  </div>
+                  <h2 style={{ fontSize: '18px', fontWeight: '800', color: 'var(--danger)' }}>Secure System Reset</h2>
+                </div>
+                <button className="btn btn-secondary" style={{ padding: '6px' }} onClick={() => setSystemResetOpen(false)}>
+                  <X size={18} />
+                </button>
+              </div>
+
+              <div style={{ padding: '12px 14px', borderRadius: '12px', backgroundColor: '#FFF1F2', border: '1px solid #FECDD3', fontSize: '13px', color: '#9F1239', marginBottom: '16px', lineHeight: '1.5' }}>
+                <strong>This permanently deletes:</strong> all Attendances, OTP sessions, Period Locks, Leaves &amp; ODs, Timetable Schedules, and Subjects.
+                <br />
+                <strong>Preserved:</strong> All User accounts (Principal, Deans, HODs, Staff, Students), Departments, and Classes.
+              </div>
+
+              {systemResetError && (
+                <div style={{ padding: '10px 14px', borderRadius: '10px', backgroundColor: 'var(--danger-light)', color: 'var(--danger)', fontSize: '13px', fontWeight: '600', marginBottom: '14px' }}>
+                  {systemResetError}
+                </div>
+              )}
+
+              <form onSubmit={handleSystemReset}>
+                <div className="form-group">
+                  <label className="form-label">Type <code>RESET</code> to confirm *</label>
+                  <input
+                    type="text"
+                    className="input"
+                    placeholder="RESET"
+                    value={systemResetConfirm}
+                    onChange={(e) => setSystemResetConfirm(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Enter Your Password *</label>
+                  <input
+                    type="password"
+                    className="input"
+                    placeholder="Principal password"
+                    value={systemResetPassword}
+                    onChange={(e) => setSystemResetPassword(e.target.value)}
+                    required
+                  />
+                </div>
+                <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', marginTop: '16px' }}>
+                  <button type="button" className="btn btn-secondary" onClick={() => setSystemResetOpen(false)} disabled={systemResetting}>
+                    Cancel
+                  </button>
+                  <button type="submit" className="btn btn-danger" disabled={systemResetting}>
+                    {systemResetting ? 'Resetting...' : 'Confirm System Reset'}
+                  </button>
                 </div>
               </form>
             </div>
