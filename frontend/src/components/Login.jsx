@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuth } from '../AuthContext';
 import {
   LogIn, Lock, User, ShieldCheck, GraduationCap,
@@ -12,6 +12,13 @@ const Login = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [inputsUnlocked, setInputsUnlocked] = useState(false);
+
+  useEffect(() => {
+    setUsername('');
+    setPassword('');
+    setInputsUnlocked(false);
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -229,7 +236,7 @@ const Login = () => {
             </div>
           )}
 
-          <form onSubmit={handleSubmit}>
+          <form onSubmit={handleSubmit} autoComplete="off">
             <div className="form-group login-stagger-2" style={{ marginBottom: '18px' }}>
               <label className="form-label" htmlFor="username" style={{ fontSize: '13px', fontWeight: '700', color: '#1E293B' }}>
                 Username / Register No
@@ -247,12 +254,16 @@ const Login = () => {
                 />
                 <input
                   id="username"
+                  name="erp_login_user"
                   type="text"
                   className="input"
                   style={{ paddingLeft: '44px', height: '48px', fontSize: '14px', borderRadius: '14px' }}
                   placeholder="Enter Username or Register No"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
+                  onFocus={() => setInputsUnlocked(true)}
+                  readOnly={!inputsUnlocked}
+                  autoComplete="off"
                   disabled={submitting}
                 />
               </div>
@@ -275,12 +286,16 @@ const Login = () => {
                 />
                 <input
                   id="password"
+                  name="erp_login_pass"
                   type={showPassword ? 'text' : 'password'}
                   className="input"
                   style={{ paddingLeft: '44px', paddingRight: '44px', height: '48px', fontSize: '14px', borderRadius: '14px' }}
                   placeholder="••••••••"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
+                  onFocus={() => setInputsUnlocked(true)}
+                  readOnly={!inputsUnlocked}
+                  autoComplete="new-password"
                   disabled={submitting}
                 />
                 <button
